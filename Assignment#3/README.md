@@ -4,6 +4,13 @@
 python3 run_tests.py public3
 ```
 
+| File | What it is |
+|---|---|
+| `solution.py` | The simple version. Sections 1 to 5, 7 and 8 describe it. |
+| `solution_hard_to_explain_but_faster.py` | Same model and search, stronger heuristic, faster on large inputs. See section 9. |
+
+To submit the faster one, rename it to `solution.py`. `run_tests.py` tests whatever is called `solution.py`.
+
 `search.py` and `utils.py` are the same files as in Assignment #2, and so is `run_tests.py`.
 
 ## 1. The model
@@ -124,11 +131,21 @@ The identical tasks rule does nothing on those 40 instances, which have almost n
 
 ### Simpler code was preferred over speed
 
-An earlier version had a stronger heuristic (tasks cut into small pieces) and merged upside down states in every step. It took 7.7 s in total (slowest 3.5 s) against 32.3 s now, but was much harder to explain. It was replaced by the wide queue and the lower half rule.
+`solution.py` is slower than `solution_hard_to_explain_but_faster.py`. CPU time with a 60 s alarm, 4 inputs in parallel (`public3` one at a time), same costs from both files on every finished input. The 11 and 12 task sets are random like the others, 10 inputs each.
+
+| Inputs | `solution.py` total / slowest (s) | Faster file total / slowest (s) |
+|---|---|---|
+| `public3` | 9.0 / 8.9 | 1.7 / 1.7 |
+| 9 tasks | 7.0 / 5.3 | 3.3 / 3.1 |
+| 10 tasks | 12.9 / 9.6 | 1.6 / 0.8 |
+| 11 tasks | 83.6 / **60.9** | 11.1 / 8.7 |
+| 12 tasks | 127.9 / **58.7** | 3.9 / 1.5 |
+
+So `solution.py` can run out of a 60 s limit from 11 tasks on.
 
 ### Correctness
 
-9,254 random small inputs (up to 6 tasks and 6 cpus) gave the same cost as a brute force solver and a valid schedule. `h(n) <= step cost + h(n')` held on about 40,000 checked steps. Not tested on Moodle.
+Random small inputs (up to 6 tasks and 6 cpus) gave the same cost as a brute force solver and a valid schedule: 10,168 inputs for `solution.py` and 10,396 for the faster file. Inputs where brute force took more than 5 s were skipped (at most 15 per run). `h(n) <= step cost + h(n')` held on every checked step (more than 40,000 per file, with a `1e-6` tolerance). The brute force solver is not part of this repo. Not tested on Moodle.
 
 ## 7. Likely questions
 
@@ -150,3 +167,31 @@ An earlier version had a stronger heuristic (tasks cut into small pieces) and me
 | A*, admissible and consistent heuristics, optimality of graph search | Smith's rule |
 | Relaxed problems and `max` of heuristics (Search part B, slide 24) | The shortcuts of section 5 |
 | RBFS | |
+
+## 9. The faster file
+
+It differs from `solution.py` in two places.
+
+**Second estimate: pieces instead of the wide queue** (`shared_bound`). `h = max(alone_bound, shared_bound)`.
+Imagine every waiting task is cut into `p * s` pieces of 1 cpu during 1 time unit, which may go anywhere. Fill the free cpus one time unit at a time, taking first the tasks with the highest `w / (p * s)`. A task that really runs from start to end has its average piece at `end - p/2`, so its end is estimated as *average piece time* `+ p/2`.
+
+Example: 2 cpus, one task `(p=2, s=2)`. It has 4 pieces: two with middle 0.5 and two with middle 1.5. The average is 1, plus `p/2 = 1`, gives end 2, which is correct.
+
+- Admissible: a real schedule is one way of placing the pieces, and filling the earliest units with the heaviest pieces is the cheapest way.
+- Consistent: after a step there are fewer free units, and the task just started is one possible placement of its pieces.
+- It handles every task, not only wide ones, which is why it prunes much more.
+
+**Mirroring in every state** (`result`, `place`, `solve`). Cpu use read from top to bottom or bottom to top has the same future costs, so `result` keeps the smaller of the two. In an earlier test, using only the first-task rule instead roughly doubled the total time (15.3 s against 7.9 s on the 40 instances). The price: the cpu numbers in a state may be upside down, so `solve` replays the path, remembers whether it is currently `mirrored`, and translates `v` back to `S - v - s`.
+
+## 10. What each part of the code adds
+
+| Part | Needed for | Without it |
+|---|---|---|
+| `load`, `result`, `goal_test`, `path_cost`, `solve` | The search problem itself | Nothing works |
+| `start_time`, `earliest_start` | Shared by `actions`, `result` and `h` | The same code written several times |
+| Identical tasks check in `actions` | Speed with repeated tasks | 12 equal tasks took more than 60 s |
+| Same-start order and gap rule in `actions` | Speed | Timeouts (section 6) |
+| Moving time forward and clamping `free` in `result` | Fewer different states | Slower (section 6) |
+| `h` and its helpers | A* guidance | 13 timeouts with `h = 0` |
+| `if not waiting` in `actions`, `if not wide` in `queue_cost` | `min` of nothing is an error | Crash on a finished state, or when no wide task is left |
+| `if node is None` in `solve` | Same safety check as Assignment #2 | Only matters if no solution exists |

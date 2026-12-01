@@ -21,27 +21,14 @@ class CRSproblem(search.Problem):
     def load(self, fh):
         """loads a CRS problem from the file object fh.
         You may initialize self.initial here."""
-        # Reset attributes in case load is called multiple times on the same object
-        self.S = None
-        self.N = None
-        self.tasks = []
+        # Split every line into words, skipping empty lines and comment lines
+        rows = [line.split() for line in fh]
+        rows = [row for row in rows if row and not row[0].startswith('#')]
 
-        for line in fh:
-            line = line.strip()
-            # Skip empty lines or comment lines starting with '#'
-            if not line or line.startswith('#'):
-                continue
-
-            data = line.split()
-
-            # The first data line contains S (number of CPUs) and N (number of tasks)
-            if self.S is None:
-                self.S = int(data[0])
-                self.N = int(data[1])
-            else:
-                # Following lines define each task: arrival, duration, cpus, weight
-                a, p, s, w = map(int, data[:4])
-                self.tasks.append(Task(a, p, s, w))
+        # The first row contains S (number of CPUs) and N (number of tasks),
+        # the following rows define each task: arrival, duration, cpus, weight
+        self.S, self.N = int(rows[0][0]), int(rows[0][1])
+        self.tasks = [Task(*map(int, row[:4])) for row in rows[1:]]
 
         # State representation:
         # (current_time, tuple_of_cpu_free_times, tuple_of_waiting_task_indices, last_task_index)
@@ -91,7 +78,7 @@ class CRSproblem(search.Problem):
     def start_time(self, state, i, v):
         """Time at which task i starts if placed on cpus v..v+s-1: as soon as
         it has arrived and all those cpus are free."""
-        now, free = state[0], state[1]
+        now, free = state[:2]
         task = self.tasks[i]
         return max(now, task.a, max(free[v:v + task.s]))
 
@@ -113,13 +100,11 @@ class CRSproblem(search.Problem):
         # 2. The task is no longer waiting
         waiting = tuple(j for j in state[2] if j != i)
 
-        now = start
-        last = i
+        now, last = start, i
 
         # 3. If no waiting task can start now, move the time forward
         if waiting:
-            new_state = (now, free, waiting, last)
-            next_start = min(self.earliest_start(new_state, j) for j in waiting)
+            next_start = min(self.earliest_start((now, free), j) for j in waiting)
             if next_start > now:
                 now = next_start
                 last = -1
