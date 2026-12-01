@@ -14,9 +14,10 @@ class CRSproblem(search.Problem):
         the CRS problem should be saved."""
         super().__init__(initial=None)
 
-        self.S = None    # Total number of CPU cores in the cluster
-        self.N = None    # Total number of tasks to schedule
-        self.tasks = []  # List of Task objects
+        self.S = None          # Total number of CPU cores in the cluster
+        self.N = None          # Total number of tasks to schedule
+        self.tasks = []        # List of Task objects
+        self.by_priority = []  # Task indices, most weight per unit of work first
 
     def load(self, fh):
         """loads a CRS problem from the file object fh.
@@ -30,21 +31,67 @@ class CRSproblem(search.Problem):
         self.S, self.N = int(rows[0][0]), int(rows[0][1])
         self.tasks = [Task(*map(int, row[:4])) for row in rows[1:]]
 
-        # State representation:
-        # (current_time, tuple_of_cpu_free_times, tuple_of_waiting_task_indices, last_task_index)
-        # Initially all CPUs are free and all tasks are waiting.
-        # last_task_index is the last task started at current_time (-1 if none).
-        self.initial = (0, (0,) * self.S, tuple(range(self.N)), -1)
+        # Used by the heuristic, so it is sorted only once
+        self.by_priority = sorted(
+            range(self.N),
+            key=lambda i: self.tasks[i].w / (self.tasks[i].p * self.tasks[i].s),
+            reverse=True)
+
+        # State representation: (current_time, start_times, last_task_index)
+        # start_times has one entry per task, -1 while the task has not started.
+        # last_task_index is the last task started at current_time.
+        # The search only decides WHEN tasks start. Which cpus they use is
+        # worked out at the end, by place_tasks().
+        self.initial = (0, (-1,) * self.N, -1)
+
+    def waiting_tasks(self, state):
+        """Indices of the tasks that have not started."""
+        starts = state[1]
+        return [i for i in range(self.N) if starts[i] < 0]
+
+    def running_tasks(self, state):
+        """(end time, cpus) of the tasks still running, earliest end first."""
+        now, starts = state[0], state[1]
+        running = []
+        for i, start in enumerate(starts):
+            if start >= 0 and start + self.tasks[i].p > now:
+                running.append((start + self.tasks[i].p, self.tasks[i].s))
+        return sorted(running)
+
+    def earliest_starts(self, state, running):
+        """For each waiting task, the first time at which it has arrived and
+        enough cpus are free."""
+        now = state[0]
+        starts = {}
+        for i in self.waiting_tasks(state):
+            task = self.tasks[i]
+            time = now
+            free = self.S - sum(cpus for end, cpus in running)
+            # Wait for running tasks to end until there is room
+            for end, cpus in running:
+                if free >= task.s:
+                    break
+                time = end
+                free += cpus
+            starts[i] = max(task.a, time)
+        return starts
 
     def actions(self, state):
         """Returns the list of actions that can be executed in the given state.
-        An action (i, v) starts task i on cpus v..v+s-1, as early as possible."""
-        now, free, waiting, last = state
+        An action (i, u) starts task i at time u."""
+        now, last = state[0], state[2]
+        waiting = self.waiting_tasks(state)
         if not waiting:
             return []
 
-        # The first moment at which some waiting task could already be finished
-        first_end = min(self.earliest_start(state, i) + self.tasks[i].p for i in waiting)
+        running = self.running_tasks(state)
+        earliest = self.earliest_starts(state, running)
+        end_times = sorted({end for end, cpus in running})
+
+        # From all_idle on, every cpu is free. This is the first moment at
+        # which some waiting task could be finished using that empty cluster
+        all_idle = end_times[-1] if end_times else now
+        first_end = min(max(all_idle, self.tasks[i].a) + self.tasks[i].p for i in waiting)
 
         acts = []
         for i in waiting:
@@ -52,143 +99,197 @@ class CRSproblem(search.Problem):
             if any(j < i and self.tasks[j] == self.tasks[i] for j in waiting):
                 continue
 
-            last_core = self.S - self.tasks[i].s
-            # An upside down schedule has the same cost, so the very first
-            # task only needs to be tried on the lower half of the cluster
-            if state == self.initial:
-                last_core = last_core // 2
-
-            for v in range(last_core + 1):
-                start = self.start_time(state, i, v)
-
-                # Tasks starting at the same time are added in index order,
-                # so the same schedule is not built in many different orders
+            # As early as possible, or later, when some running task ends (the
+            # free cpus may not be next to each other before that)
+            first = earliest[i]
+            for start in [first] + [end for end in end_times if end > first]:
+                # Tasks starting at the same time are added in index order
                 if start == now and i < last:
                     continue
 
-                # Starting this late leaves a gap where a whole task fits,
+                # A whole task fits in the empty cluster before this start,
                 # so this can never be part of the best schedule
                 if start >= first_end:
                     continue
 
-                acts.append((i, v))
+                acts.append((i, start))
 
         return acts
 
-    def start_time(self, state, i, v):
-        """Time at which task i starts if placed on cpus v..v+s-1: as soon as
-        it has arrived and all those cpus are free."""
-        now, free = state[:2]
-        task = self.tasks[i]
-        return max(now, task.a, max(free[v:v + task.s]))
-
-    def earliest_start(self, state, i):
-        """Earliest time at which task i can start, over all positions."""
-        positions = range(self.S - self.tasks[i].s + 1)
-        return min(self.start_time(state, i, v) for v in positions)
-
     def result(self, state, action):
         """Returns the state that results from executing the given action in the given state."""
-        i, v = action
-        task = self.tasks[i]
-        start = self.start_time(state, i, v)
-
-        # 1. The cpus used by the task are busy until it ends
-        free = list(state[1])
-        free[v:v + task.s] = [start + task.p] * task.s
-
-        # 2. The task is no longer waiting
-        waiting = tuple(j for j in state[2] if j != i)
-
-        now, last = start, i
-
-        # 3. If no waiting task can start now, move the time forward
-        if waiting:
-            next_start = min(self.earliest_start((now, free), j) for j in waiting)
-            if next_start > now:
-                now = next_start
-                last = -1
-
-        # 4. A cpu freed in the past is the same as a cpu freed right now,
-        # so equal situations give equal states
-        free = tuple(max(f, now) for f in free)
-
-        return (now, free, waiting, last)
+        i, start = action
+        starts = list(state[1])
+        starts[i] = start
+        return (start, tuple(starts), i)
 
     def goal_test(self, state):
-        """Returns True if every task has started."""
-        waiting = state[2]
-        return not waiting
+        """Returns True if every task has started and the tasks fit on
+        neighbouring cpus."""
+        starts = state[1]
+        return -1 not in starts and self.place_tasks(starts) is not None
+
+    def place_tasks(self, starts):
+        """Returns the first cpu of each task, so that no two tasks overlap,
+        or None if that is impossible.
+
+        Like stacking blocks: in any valid placement every task can be pushed
+        down until it rests on cpu 0 or on a task that runs at the same time.
+        So we drop the tasks one by one, from the bottom up, trying every
+        order (backtracking)."""
+        cores = [None] * self.N
+
+        def overlap(i, j):
+            """True if tasks i and j run at the same time."""
+            return (starts[i] < starts[j] + self.tasks[j].p
+                    and starts[j] < starts[i] + self.tasks[i].p)
+
+        def drop(left, lowest):
+            if not left:
+                return True
+
+            options = []
+            for i in left:
+                # Task i rests on the highest placed task that runs with it
+                v = max((cores[j] + self.tasks[j].s for j in range(self.N)
+                         if cores[j] is not None and overlap(i, j)), default=0)
+                if v + self.tasks[i].s > self.S:
+                    return False  # it can only get higher later
+                options.append((v, i))
+
+            for v, i in sorted(options):
+                # Bottom up: never go below the previous task
+                if v >= lowest:
+                    cores[i] = v
+                    if drop(left - {i}, v):
+                        return True
+                    cores[i] = None
+            return False
+
+        return cores if drop(set(range(self.N)), 0) else None
 
     def path_cost(self, c, state1, action, state2):
         """Returns the cost of a solution path that arrives at state2 from
         state1 via action, assuming cost c to get up to state1. Each action adds
         the weighted flow time of its task: weight * (end - arrival)."""
-        i, v = action
+        i, start = action
         task = self.tasks[i]
-        end = self.start_time(state1, i, v) + task.p
-        return c + task.w * (end - task.a)
+        return c + task.w * (start + task.p - task.a)
 
     def solve(self):
         """Calls the informed search algorithm chosen.
         Returns a solution using the specified format."""
-        # Call the chosen informed search algorithm from search.py once and only once
-        node = search.astar_search(self)
+        # A* tree search: no two sequences of actions give the same state, so
+        # there are no repeated states to look for. Graph search would still
+        # scan its whole frontier for them, which is most of its running time.
+        # Older versions of search.py do not have the tree version, and then
+        # the graph version gives the same answer, only more slowly.
+        astar = getattr(search, 'astar_tree_search', search.astar_search)
+        # Call the chosen informed search algorithm once and only once
+        node = astar(self)
         if node is None:
             return None
 
-        # Reconstruct the solution list of tuples [(u_0, v_0), (u_1, v_1), ...]
-        solution = [None] * self.N
-        for step in node.path()[1:]:
-            task_id, first_core = step.action
-            start_time = self.start_time(step.parent.state, task_id, first_core)
-            solution[task_id] = (start_time, first_core)
-
-        return solution
+        # The solution list of tuples [(u_0, v_0), (u_1, v_1), ...]
+        starts = node.state[1]
+        return list(zip(starts, self.place_tasks(starts)))
 
     def h(self, node):
         """Returns the heuristic value for node: a lower bound on the cost of
-        the tasks that are still waiting.
+        starting all the waiting tasks.
 
-        A task is "wide" if it needs more than half of the cpus, so two wide
-        tasks can never run at the same time. The waiting tasks are split in:
-          - narrow tasks: each one is assumed to start as early as if no other
-            task was waiting;
-          - wide tasks: the largest of that same estimate and the cost of
-            running them one after another (a queue).
-        Both estimates are exact costs of an easier (relaxed) problem, so h
-        never overestimates. It is also consistent, so A* graph search finds
-        an optimal solution."""
-        state = node.state
-        waiting = state[2]
-        wide = [i for i in waiting if 2 * self.tasks[i].s > self.S]
-        narrow = [i for i in waiting if i not in wide]
+        It is the largest of three bounds, each one the exact cost of a relaxed
+        (easier) version of the problem:
+          - alone_bound: waiting tasks do not get in each other's way;
+          - shared_bound: waiting tasks can be cut into small pieces;
+          - queue_bound: only tasks too wide to run side by side get in each
+            other's way.
+        All three are consistent, so their maximum is also consistent."""
+        running = self.running_tasks(node.state)
+        starts = self.earliest_starts(node.state, running)
+        return max(self.alone_bound(starts, starts),
+                   self.shared_bound(node.state[0], running, starts),
+                   self.queue_bound(starts))
 
-        wide_cost = max(self.alone_cost(state, wide), self.queue_cost(state, wide))
-        return self.alone_cost(state, narrow) + wide_cost
-
-    def alone_cost(self, state, group):
-        """Cost of the group if each task could start as early as if it was the
-        only waiting task."""
+    def alone_bound(self, group, starts):
+        """Relaxation 1: each task of the group starts as early as if it was
+        the only waiting task."""
         total = 0
         for i in group:
             task = self.tasks[i]
-            end = self.earliest_start(state, i) + task.p
+            total += task.w * (starts[i] + task.p - task.a)
+        return total
+
+    def shared_bound(self, now, running, starts):
+        """Relaxation 2: each waiting task may be cut into p * s pieces (1 cpu
+        during 1 time unit). The pieces of a task only exist from its earliest
+        start on.
+
+        The free cpus are filled from now on, giving them first to the tasks
+        with most weight per piece. A task running without cuts from start to
+        end has its average piece at end - p/2, so we estimate
+        end = average piece time + p/2.
+
+        The number of free cpus and of available tasks only changes at certain
+        times, so each interval between them is filled in one step."""
+        changes = {end for end, cpus in running} | set(starts.values())
+        changes = sorted(t for t in changes if t > now)
+        changes.append(float('inf'))
+
+        left = {i: self.tasks[i].p * self.tasks[i].s
+                for i in self.by_priority if i in starts}  # pieces not placed
+        sum_of_times = dict.fromkeys(left, 0)
+
+        for next_change in changes:
+            free = self.S - sum(cpus for end, cpus in running if end > now)
+            if free:
+                space = free * (next_change - now)
+                filled = 0
+                for i in left:
+                    if left[i] and starts[i] <= now:
+                        used = min(left[i], space - filled)
+                        sum_of_times[i] += (self.sum_times(now, free, filled + used)
+                                            - self.sum_times(now, free, filled))
+                        filled += used
+                        left[i] -= used
+                        if filled == space:
+                            break
+            if not any(left.values()):
+                break
+            now = next_change
+
+        total = 0
+        for i in left:
+            task = self.tasks[i]
+            end = sum_of_times[i] / (task.p * task.s) + task.p / 2
             total += task.w * (end - task.a)
         return total
 
-    def queue_cost(self, state, wide):
-        """Cost of the wide tasks if they run one after another, ignoring their
-        arrival times. The cheapest order is the highest weight / duration
-        first (Smith's rule)."""
-        if not wide:
-            return 0
+    def sum_times(self, now, cpus, n):
+        """Sum of the times of the first n pieces placed from time now on that
+        many cpus. Each piece counts the middle of its time unit."""
+        units, rest = divmod(n, cpus)
+        return n * (now + 0.5) + cpus * units * (units - 1) / 2 + rest * units
 
-        order = sorted(wide, key=lambda i: self.tasks[i].w / self.tasks[i].p, reverse=True)
-        time = min(self.earliest_start(state, i) for i in wide)
+    def queue_bound(self, starts):
+        """Relaxation 3: a task is wide if it needs more than half of the cpus,
+        so two wide tasks never run at the same time. Narrow tasks are counted
+        as in alone_bound. Wide tasks run one after another, ignoring arrival
+        times, highest weight / duration first (Smith's rule, the cheapest
+        order)."""
+        wide = [i for i in starts if 2 * self.tasks[i].s > self.S]
+        if len(wide) < 2:
+            return 0  # nothing to queue: alone_bound already covers it
+
+        narrow = [i for i in starts if i not in wide]
+        wide.sort(key=lambda i: self.tasks[i].w / self.tasks[i].p, reverse=True)
+        time = min(starts[i] for i in wide)
         total = 0
-        for i in order:
+        for i in wide:
             task = self.tasks[i]
             time += task.p
             total += task.w * (time - task.a)
-        return total
+
+        # The wide part can also use alone_bound if that is larger
+        wide_cost = max(total, self.alone_bound(wide, starts))
+        return self.alone_bound(narrow, starts) + wide_cost

@@ -6,16 +6,16 @@ python3 run_tests.py public3
 
 | File | What it is |
 |---|---|
-| `solution.py` | The simple version. Sections 1 to 5, 7 and 8 describe it. |
+| `solution_teve_9.6_nos_testes_do_moodle.py` | The simple version, which scored 9.6 on the Moodle tests. Sections 1 to 5, 7 and 8 describe it. |
 | `solution_hard_to_explain_but_faster.py` | Same model and search, stronger heuristic, faster on large inputs. See section 9. |
 
-To submit the faster one, rename it to `solution.py`. `run_tests.py` tests whatever is called `solution.py`.
+Moodle expects the name `solution.py`, so rename the chosen file before submitting. `run_tests.py` tests `solution_teve_9.6_nos_testes_do_moodle.py`.
 
-`search.py` and `utils.py` are the same files as in Assignment #2, and so is `run_tests.py`.
+`search.py` and `utils.py` are the same files as in Assignment #2. `run_tests.py` differs only in how it loads the solution.
 
 ## 1. The model
 
-| Search concept | In `solution.py` |
+| Search concept | In the code |
 |---|---|
 | State | `(now, free, waiting, last)`: current time, when each cpu becomes free, tasks not started yet, last task started at `now` (-1 if none) |
 | Action `(i, v)` | Start task `i` on cpus `v..v+s-1`, as early as possible |
@@ -131,9 +131,9 @@ The identical tasks rule does nothing on those 40 instances, which have almost n
 
 ### Simpler code was preferred over speed
 
-`solution.py` is slower than `solution_hard_to_explain_but_faster.py`. CPU time with a 60 s alarm, 4 inputs in parallel (`public3` one at a time), same costs from both files on every finished input. The 11 and 12 task sets are random like the others, 10 inputs each.
+`solution_teve_9.6_nos_testes_do_moodle.py` is slower than `solution_hard_to_explain_but_faster.py`. CPU time with a 60 s alarm, 4 inputs in parallel (`public3` one at a time), same costs from both files on every finished input. The 11 and 12 task sets are random like the others, 10 inputs each.
 
-| Inputs | `solution.py` total / slowest (s) | Faster file total / slowest (s) |
+| Inputs | `solution_teve_9.6_nos_testes_do_moodle.py` total / slowest (s) | Faster file total / slowest (s) |
 |---|---|---|
 | `public3` | 9.0 / 8.9 | 1.7 / 1.7 |
 | 9 tasks | 7.0 / 5.3 | 3.3 / 3.1 |
@@ -141,11 +141,11 @@ The identical tasks rule does nothing on those 40 instances, which have almost n
 | 11 tasks | 83.6 / **60.9** | 11.1 / 8.7 |
 | 12 tasks | 127.9 / **58.7** | 3.9 / 1.5 |
 
-So `solution.py` can run out of a 60 s limit from 11 tasks on.
+So `solution_teve_9.6_nos_testes_do_moodle.py` can run out of a 60 s limit from 11 tasks on.
 
 ### Correctness
 
-Random small inputs (up to 6 tasks and 6 cpus) gave the same cost as a brute force solver and a valid schedule: 10,168 inputs for `solution.py` and 10,396 for the faster file. Inputs where brute force took more than 5 s were skipped (at most 15 per run). `h(n) <= step cost + h(n')` held on every checked step (more than 40,000 per file, with a `1e-6` tolerance). The brute force solver is not part of this repo. Not tested on Moodle.
+Random small inputs (up to 6 tasks and 6 cpus) gave the same cost as a brute force solver and a valid schedule: 10,168 inputs for `solution_teve_9.6_nos_testes_do_moodle.py` and 10,396 for the faster file. Inputs where brute force took more than 5 s were skipped (at most 15 per run). `h(n) <= step cost + h(n')` held on every checked step (more than 40,000 per file, with a `1e-6` tolerance). The brute force solver is not part of this repo. The simple version scored 9.6 on the Moodle tests. The faster file has not been tested there.
 
 ## 7. Likely questions
 
@@ -170,7 +170,7 @@ Random small inputs (up to 6 tasks and 6 cpus) gave the same cost as a brute for
 
 ## 9. The faster file
 
-It differs from `solution.py` in two places.
+It differs from `solution_teve_9.6_nos_testes_do_moodle.py` in two places.
 
 **Second estimate: pieces instead of the wide queue** (`shared_bound`). `h = max(alone_bound, shared_bound)`.
 Imagine every waiting task is cut into `p * s` pieces of 1 cpu during 1 time unit, which may go anywhere. Fill the free cpus one time unit at a time, taking first the tasks with the highest `w / (p * s)`. A task that really runs from start to end has its average piece at `end - p/2`, so its end is estimated as *average piece time* `+ p/2`.
