@@ -8,7 +8,7 @@ python3 run_tests.py public3
 
 ## To do
 
-**The current solution probably needs to be made simpler and more readable while keeping the same performance.** The parts that are hardest to explain are `place_tasks` (backtracking) and `shared_bound`.
+**The current solution probably needs to be made simpler and more readable while keeping the same performance.** The parts that are hardest to explain are `place_tasks` (backtracking) and `shared_bound`. The score to keep is 19.
 
 ## 1. Files
 
@@ -18,7 +18,8 @@ python3 run_tests.py public3
 | `solution_teve_10_nos_testes_do_moodle.py` | 10 | Positions searched, stronger heuristic |
 | `solution_teve_16.25_nos_testes_do_moodle.py` | 16.25 | Fewer positions tried (edge rule) |
 | `solution_teve_18.85_nos_testes_do_moodle.py` | 18.85 | Only start times searched |
-| `solution.py` | not tested yet | The 18.85 file with A* tree search |
+| `solution_teve_19_nos_testes_do_moodle.py` | **19** | Tree search and a faster `place_tasks` |
+| `solution.py` | 19 | Same file as the one above, the name Moodle expects |
 
 ## 2. Timeline
 
@@ -70,46 +71,62 @@ Local times are from an AMD Ryzen 7 9700X with Python 3.10. Moodle looked about 
 
 **Conclusion:** `ey104` went from 8558 to the optimal 8542, so the edge rule had lost it, and both timeouts disappeared. Points are still lost on `ey102` (speed, 11 tasks, first cpus up to 234), `ey105` and `ey106` (section 3).
 
-### 2.5 A* tree search (current `solution.py`, not tested on Moodle)
+### 2.5 A* tree search (18.85)
 
 - Same code as 2.4, except the search call: `astar_tree_search` if `search.py` has it, otherwise `astar_search`.
 - Why: two different action sequences never give the same state, so graph search finds no repeats, yet it scans its whole frontier for each new node. On an 11 task input this scan was most of the running time.
 - Local, 12 inputs with 11 tasks, 15 s limit: graph search solved 11 in 45.2 s, tree search 12 in 2.7 s, recursive best-first search 8 in 79.8 s.
 - Local, 151 inputs, 20 s limit: 149 solved in 53 s total, against 144 in 241 s for 2.4. Same cost on every input both finished.
 - It matched brute force on 3,357 small inputs.
-- **Unknown:** whether Moodle's `search.py` has the tree version. It lacked `uniform_cost_tree_search` in Assignment #2, so it may not. Then this behaves exactly like 2.4.
+- Before submitting it was unknown whether Moodle's `search.py` had the tree version, so the code falls back to graph search.
 - The assignment asks for one search algorithm. This calls one search once, but picks the tree or graph version of A* when it runs.
 
-### 2.6 All Moodle results
+**Moodle:** 18.85. Public 10, private 8.85.
+
+**Conclusion:** Moodle has the tree version: `ey100` went from 1.38 s to 0.10 s and `ey101` from 2.37 s to 0.15 s. `ey102` did not change (2.15 s to 2.14 s), so its time was not spent in the search. This pointed to `place_tasks`.
+
+### 2.6 Faster cpu placement (19)
+
+- Measured on 280 random inputs with 11 tasks and 250 to 300 cpus: on the slowest one, `place_tasks` took 3.4 s of 3.7 s.
+- New check in `place_tasks`: when each task still to place starts, the cpus above the already placed ones must be enough for all remaining tasks running then. Otherwise that branch is abandoned at once.
+- It only abandons branches that cannot succeed, so answers do not change.
+- Local, on the 12 inputs with the most placement time: time inside `place_tasks` went from 8.96 s to 1.79 s. It gave the same yes or no answer as before on 1.7 million placement checks.
+- A longer brute force run on the final file was not completed.
+
+**Moodle:** 19. Public 10, private 9.0.
+
+**Conclusion:** `ey102` went from 2.14 s to 0.025 s and now counts as good time. Every test is fast. The only points lost are `ey105` and `ey106` (section 3).
+
+### 2.7 All Moodle results
 
 Time in seconds, then grade in brackets. "over" means more than 60 s. "-" means not in the log. There is no log for the 9.6 file.
 
-| Test | 10 | 16.25 | 18.85 | Cost (18.85) |
-|---|---|---|---|---|
-| ex100 | 0.004 (1) | 0.002 (1) | 0.001 (1) | 287 |
-| ex101 | 0.020 (1) | 0.003 (1) | 0.002 (1) | 194 |
-| ex102 | 0.003 (1) | 0.003 (1) | 0.004 (1) | 964 |
-| ex103 | 0.008 (1) | 0.004 (1) | 0.006 (1) | 108 |
-| ex104 | 0.006 (1) | 0.006 (1) | 0.004 (1) | 367 |
-| ex105 | 0.008 (1) | 0.003 (1) | 0.004 (1) | 268 |
-| ex106 | 4.188 (1) | 0.298 (1) | 0.074 (1) | 562 |
-| ex107 | 0.005 (1) | 0.013 (1) | 0.038 (1) | 259 |
-| ex108 | 0.027 (1) | 0.009 (1) | 0.007 (1) | 320 |
-| ex109 | 0.189 (1) | 0.039 (1) | 0.019 (1) | 37 |
-| ey100 | over (0) | 46.57 (0.75) | 1.38 (1) | 11236 |
-| ey101 | over (0) | over (0) | 2.37 (1) | 11563 |
-| ey102 | over (0) | over (0) | 2.15 (0.85, fair time) | 6769 |
-| ey103 | over (0) | 5.31 (1) | 0.07 (1) | 2822 |
-| ey104 | over (0) | 1.50 (0.5, sub-optimal 8558) | 0.22 (1) | 8542 |
-| ey105 | over (0) | 0.40 (0.5, sub-optimal) | 0.09 (0.5, sub-optimal) | 10806 |
-| ey106 | over (0) | 0.10 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 17078 |
-| ey107 | - | 0.035 (1) | 0.005 (1) | 8266 |
-| ey108 | - | 0.069 (1) | 0.022 (1) | 10423 |
-| ey109 | - | 0.026 (1) | 0.008 (1) | 3158112570 |
+| Test | 10 | 16.25 | 18.85 graph | 18.85 tree | 19 | Cost |
+|---|---|---|---|---|---|---|
+| ex100 | 0.004 (1) | 0.002 (1) | 0.001 (1) | 0.001 (1) | 0.002 (1) | 287 |
+| ex101 | 0.020 (1) | 0.003 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 194 |
+| ex102 | 0.003 (1) | 0.003 (1) | 0.004 (1) | 0.004 (1) | 0.004 (1) | 964 |
+| ex103 | 0.008 (1) | 0.004 (1) | 0.006 (1) | 0.005 (1) | 0.005 (1) | 108 |
+| ex104 | 0.006 (1) | 0.006 (1) | 0.004 (1) | 0.003 (1) | 0.006 (1) | 367 |
+| ex105 | 0.008 (1) | 0.003 (1) | 0.004 (1) | 0.003 (1) | 0.003 (1) | 268 |
+| ex106 | 4.188 (1) | 0.298 (1) | 0.074 (1) | 0.039 (1) | 0.032 (1) | 562 |
+| ex107 | 0.005 (1) | 0.013 (1) | 0.038 (1) | 0.024 (1) | 0.011 (1) | 259 |
+| ex108 | 0.027 (1) | 0.009 (1) | 0.007 (1) | 0.008 (1) | 0.009 (1) | 320 |
+| ex109 | 0.189 (1) | 0.039 (1) | 0.019 (1) | 0.014 (1) | 0.013 (1) | 37 |
+| ey100 | over (0) | 46.57 (0.75) | 1.38 (1) | 0.10 (1) | 0.10 (1) | 11236 |
+| ey101 | over (0) | over (0) | 2.37 (1) | 0.15 (1) | 0.14 (1) | 11563 |
+| ey102 | over (0) | over (0) | 2.15 (0.85, fair time) | 2.14 (0.85, fair time) | **0.025 (1)** | 6769 |
+| ey103 | over (0) | 5.31 (1) | 0.07 (1) | 0.03 (1) | 0.03 (1) | 2822 |
+| ey104 | over (0) | 1.50 (0.5, sub-optimal 8558) | 0.22 (1) | 0.06 (1) | 0.04 (1) | 8542 |
+| ey105 | over (0) | 0.40 (0.5, sub-optimal) | 0.09 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 10806 |
+| ey106 | over (0) | 0.10 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.009 (0.5, sub-optimal) | 17078 |
+| ey107 | - | 0.035 (1) | 0.005 (1) | 0.010 (1) | 0.004 (1) | 8266 |
+| ey108 | - | 0.069 (1) | 0.022 (1) | 0.012 (1) | 0.018 (1) | 10423 |
+| ey109 | - | 0.026 (1) | 0.008 (1) | 0.011 (1) | 0.013 (1) | 3158112570 |
 
 ## 3. Open problem: `ey105` and `ey106`
 
-The 16.25 and 18.85 files use very different searches and return the same costs, 10806 and 17078, both marked sub-optimal.
+The 16.25 file and the later ones use very different searches and return the same costs, 10806 and 17078, both marked sub-optimal.
 
 | Check of the 18.85 solver | Result |
 |---|---|
@@ -117,11 +134,32 @@ The 16.25 and 18.85 files use very different searches and return the same costs,
 | Same search without heuristic or shortcuts, up to 256 cpus and arrivals up to 150 | 1,271 inputs, 0 differences |
 | Brute force, including inputs where neighbouring cpus force a delay | 7,444 inputs, 0 differences |
 
-No error was found, but that is not a proof. The reason is **unknown**. Ideas to reach 20:
+No error was found, but that is not a proof. These checks were run on earlier versions than the 19 file.
 
-1. Re-read the problem definition in Assignment #1: must a task use neighbouring cpus, and is there any other rule? Our model assumes cpus `v..v+s-1`.
-2. Ask the instructors for the expected cost of `ey105` and `ey106`. If it is lower than ours, the model differs from theirs. If it is higher, our schedule breaks a rule that the validation does not check.
-3. For `ey102`, submit `solution.py` and see whether the time becomes "good".
+### Why we do not know how to get 20
+
+- The only lost point is 0.5 on `ey105` and 0.5 on `ey106`. Moodle only says "sub-optimal": it gives neither the input nor the expected cost.
+- All three statements were compared with the model and no difference was found: cpus must be contiguous (`v..v+s-1`), no preemption, one task per cpu, `a >= 0`, `p > 0`, `0 < s <= S`, `w > 0`, cost is the sum of `w * (end - a)`. Assignment #2 adds no scheduling rule.
+- The three solvers that finished these two tests (16.25, 18.85, 19) return exactly the same start times and costs. Speed is not the problem (under 0.03 s in the 19 run).
+- Random testing never found a case where the solver was wrong.
+
+So either there is a bug that random inputs do not reach, or the grader's expected cost is not what the statements describe. **We could not tell which.**
+
+### Where to look next
+
+1. **Diagnostic submission (not done):** in a copy of the 19 file, make `h` return only `alone_bound` and remove the shortcut rules in `actions` (identical tasks, same start order, empty cluster). If `ey105` or `ey106` get a lower cost, one of those removed parts is wrong: put them back one at a time. If the costs stay at 10806 and 17078, they are not the cause. It will be slower.
+2. If still the same, check what all versions share: the choice of start times (earliest, or when a running task ends), `load` and `path_cost`.
+3. **Neighbouring cpus (a guess):** if the expected cost was computed by only counting free cpus, no valid schedule could match it. In our random tests, counting only never gave a cheaper result on large inputs, so this is not supported by any evidence yet.
+4. **Ask the instructors** for the expected cost of the two tests.
+
+## Notes for whoever continues
+
+- Start from `solution_teve_19_nos_testes_do_moodle.py` (same as `solution.py`). Keep it unchanged and work on a copy.
+- `python3 run_tests.py public3` checks validity and prints costs, but cannot tell if a cost is optimal. Expected costs of `ex100` to `ex109`: 287, 194, 964, 108, 367, 268, 562, 259, 320, 37.
+- `python3 check_optimal.py` is meant to compare those costs and random small inputs with a brute force solver. **It was added at the end and has never completed a run.**
+- Open points: simplify the code (see "To do"); `solve` falls back to `astar_search`, but Moodle has `astar_tree_search`, so calling it directly would match "one and only one algorithm" better.
+- The other test scripts used for the numbers in this file were temporary and are not in the repo.
+- The statements forbid public repositories and publishing the instructors' files, and mark AI use as RED. Make the repo private and confirm the current AI rule in writing before the deadline (11-December-2026).
 
 ## 4. How the current solution works
 
@@ -182,3 +220,52 @@ Assignment #2 used uniform cost search, placed tasks at the current time and had
 | Relaxed problems and `max` of heuristics (Search part B, slide 24) | The shortcuts |
 | Backtracking search (CSP slides, used in `place_tasks`) | Pushing tasks down to place them |
 | Recursive best-first search | |
+
+## 7. Schedules returned on Moodle
+
+Times, costs and grades are in section 2.7. The 18.85 graph, 18.85 tree and 19 runs returned identical schedules on every test.
+
+### Private tests, 18.85 and 19
+
+```
+ey100 [(16,0),(20,1),(47,1),(54,7),(1,1),(29,7),(29,10),(9,7),(1,14)]
+ey101 [(31,0),(53,6),(12,6),(27,6),(7,0),(13,13),(1,5),(45,4),(14,16)]
+ey102 [(2,0),(39,37),(23,0),(36,103),(23,37),(9,77),(12,146),(32,179),(3,217),(44,0),(23,234)]
+ey103 [(5,0),(34,0),(24,6),(25,9),(13,0),(25,10),(24,0),(2,11),(2,6)]
+ey104 [(87,0),(101,0),(38,0),(42,6),(1,0),(9,4),(21,10),(25,4),(19,7),(0,0)]
+ey105 [(21,0),(55,0),(75,53),(50,0),(114,0),(77,0),(4,37),(54,53),(129,0)]   10806, sub-optimal
+ey106 [(33,0),(62,0),(77,53),(36,36),(18,0),(41,53),(84,0)]                 17078, sub-optimal
+ey107 [(3,0),(42,59),(0,49),(7,94),(49,0),(82,0),(45,0),(105,0)]
+ey108 [(3,0),(42,55),(0,49),(7,94),(81,0),(58,0),(45,0),(114,0)]
+ey109 [(10,0),(6,9),(3,0),(0,0),(15,0),(15,4),(6,3),(10,10),(13,9)]
+```
+
+### Private tests, 16.25 (`ey101` and `ey102` passed the time limit)
+
+```
+ey100 [(16,4),(29,8),(56,7),(40,5),(1,0),(15,5),(20,0),(9,8),(1,14)]
+ey103 [(5,7),(34,6),(24,2),(25,1),(13,1),(25,5),(24,7),(2,0),(2,1)]
+ey104 [(91,0),(105,0),(42,0),(34,7),(1,0),(9,4),(21,11),(25,6),(19,4),(0,0)]   8558, sub-optimal
+ey105 [(21,59),(55,42),(75,0),(50,58),(114,0),(77,63),(4,0),(54,0),(129,55)]   10806, sub-optimal
+ey106 [(33,0),(62,0),(77,54),(36,58),(18,0),(41,63),(84,6)]                    17078, sub-optimal
+ey107 [(3,45),(42,0),(0,0),(7,94),(49,35),(82,41),(45,43),(105,23)]
+ey108 [(3,45),(42,0),(0,0),(7,94),(81,37),(58,41),(45,43),(114,23)]
+ey109 [(10,0),(6,10),(3,0),(0,0),(15,5),(15,2),(6,9),(10,9),(13,10)]
+```
+
+### Public tests, 18.85 and 19
+
+```
+ex100 [(18,0),(24,0),(2,0),(9,0),(3,2),(33,0)]
+ex101 [(0,0),(7,0),(10,1),(5,0),(16,0),(25,0),(4,2)]
+ex102 [(45,0),(8,0),(12,0),(25,0),(40,0),(34,0),(0,0),(19,0),(6,0)]
+ex103 [(1,0),(4,0),(11,0),(5,0),(8,0),(5,3),(17,0)]
+ex104 [(5,0),(23,0),(8,0),(33,0),(2,0),(8,1),(16,0)]
+ex105 [(5,0),(10,1),(8,2),(3,0),(5,1)]
+ex106 [(8,0),(0,4),(3,3),(4,0),(22,2),(3,1),(7,4),(8,2)]
+ex107 [(45,0),(56,0),(36,0),(8,0),(15,0),(22,0),(29,0),(7,0)]
+ex108 [(0,0),(20,0),(26,0),(3,0),(1,4),(10,0),(5,0)]
+ex109 [(2,0),(3,1),(6,1),(1,2),(1,3),(1,1),(4,2)]
+```
+
+The 10 file's log has the same public costs, no finished private test, and was pasted twice with identical content. In every log: "Basic test OK", validation OK on all finished tests.

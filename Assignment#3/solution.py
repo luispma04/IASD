@@ -144,9 +144,24 @@ class CRSproblem(search.Problem):
             return (starts[i] < starts[j] + self.tasks[j].p
                     and starts[j] < starts[i] + self.tasks[i].p)
 
+        def running(i, time):
+            """True if task i is running at that moment."""
+            return starts[i] <= time < starts[i] + self.tasks[i].p
+
         def drop(left, lowest):
             if not left:
                 return True
+
+            # Give up early: the tasks left must go above "lowest" and above
+            # the placed tasks that run with them. When each one starts, there
+            # must be enough cpus up there for all of those running then
+            for i in left:
+                time = starts[i]
+                floor = max([lowest] + [cores[j] + self.tasks[j].s for j in range(self.N)
+                                        if cores[j] is not None and running(j, time)])
+                needed = sum(self.tasks[j].s for j in left if running(j, time))
+                if floor + needed > self.S:
+                    return False
 
             options = []
             for i in left:
