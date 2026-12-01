@@ -1,6 +1,7 @@
 from collections import namedtuple
 
 import search
+from utils import extend  # taken from utils.py: copies a dictionary and adds one entry
 
 Task = namedtuple('Task', 'arrival duration cores weight')
 State = namedtuple('State', 'time start_times first_allowed_task')
@@ -37,7 +38,7 @@ class CRSproblem(search.Problem):
         self.initial = State(min(arrival_times), nothing_started, 0)
 
     def solve(self):
-        goal = search.astar_tree_search(self)
+        goal = search.astar_tree_search(self)  # taken from search.py
         if goal is None:
             return None
 
@@ -85,7 +86,7 @@ class CRSproblem(search.Problem):
             if self.can_start_now(state, task_number, running):
                 possible_actions.append(task_number)
 
-        if self.can_advance_time(state, running):
+        if self.next_time(state, running) is not None:
             possible_actions.append(ADVANCE_TIME)
         return possible_actions
 
@@ -113,22 +114,6 @@ class CRSproblem(search.Problem):
             if is_before and self.tasks[other_number] == self.tasks[task_number]:
                 return True
         return False
-
-    def can_advance_time(self, state, running):
-        next_time = self.next_time(state, running)
-        if next_time is None:
-            return False
-
-        empty_time = state.time
-        for end_time, cores in running:
-            empty_time = max(empty_time, end_time)
-
-        for task_number in self.waiting_tasks(state):
-            task = self.tasks[task_number]
-            finish_time = max(empty_time, task.arrival) + task.duration
-            if finish_time <= next_time:
-                return False
-        return True
 
     def next_time(self, state, running):
         later_times = []
@@ -208,8 +193,7 @@ class CRSproblem(search.Problem):
 
         for core, task_number in sorted(choices):
             if core >= lowest_core:
-                new_first_cores = dict(first_cores)
-                new_first_cores[task_number] = core
+                new_first_cores = extend(first_cores, task_number, core)
                 solution = self.stack_tasks(state, new_first_cores, core)
                 if solution is not None:
                     return solution

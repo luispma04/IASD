@@ -8,13 +8,14 @@ python3 run_tests.py public3
 
 ## Current state
 
-- `solution.py` is built on Assignment #2 and written for easy reading (2.11), with **19** on Moodle.
+- `solution.py` is built on Assignment #2 and written for easy reading (2.12). **It has not been run on Moodle yet.**
+- The last version run on Moodle is `previous versions/solution_beginner_friendly_teve_19_nos_testes_do_moodle.py` (2.11), with **19**.
 - `ey105` and `ey106` are still marked sub-optimal (section 3).
 - A Moodle probe ruled out the cpu placement as the cause. Next step: ask the instructors (section 3).
 
 ## 1. Files
 
-`solution.py` is the only solver kept in this folder, and the name Moodle expects. The earlier versions below were removed. The ones that were committed are in the git history up to commit `af1d37e`.
+`solution.py` is the current solver, and the name Moodle expects. The earlier versions are in the folder `previous versions`. `run_tests.py` and `check_optimal.py` only work with `solution.py`.
 
 | Version | Moodle grade (of 20) | Idea |
 |---|---|---|
@@ -27,7 +28,8 @@ python3 run_tests.py public3
 | 2.8 | **19** | Shorter, descriptive names |
 | 2.9 | **19** | Same logic as 2.8, written with ordinary loops |
 | 2.10 | **19** | Assignment #2 actions, with a heuristic |
-| 2.11, `solution.py` | **19** | Same search as 2.10, easier to read |
+| 2.11 | **19** | Same search as 2.10, easier to read |
+| 2.12, `solution.py` | not run | One rule fewer, uses `extend` from `utils.py` |
 
 ## 2. Timeline
 
@@ -143,14 +145,23 @@ Local times are from an AMD Ryzen 7 9700X with Python 3.10. Moodle looked about 
 
 ### 2.11 Easier to read (19)
 
-- `solution.py`, 247 lines.
+- 247 lines.
 - Same search as 2.10, rewritten for a beginner: the state has named fields, one list of running tasks replaces the list of free cpus over time, and the running time of a task is charged when it starts instead of all on the first step.
 - Local, 160 inputs: exactly the same schedules as 2.10, in 9.3 s against 7.1 s.
 - Public tests pass. No differences from an exhaustive solver on 2,525 small inputs, and CP-SAT found nothing cheaper on 445 larger ones.
 
 **Moodle:** 19. Public 10, private 9.0. Same schedules as the other 19 runs.
 
-### 2.12 All Moodle results
+### 2.12 One rule fewer (not run on Moodle)
+
+- `solution.py`, 231 lines.
+- Removed the rule "do not advance the time if a waiting task could have run on the empty cluster". It only made the search skip work, so advancing is now allowed whenever something happens later.
+- `extend` from `utils.py` copies the placement dictionary and adds one task.
+- Local, 160 inputs: exactly the same schedules as 2.11, in 9.3 s against 9.6 s.
+- Local, nodes expanded: 6,724 against 6,595 on the public tests, and 3,980 against 3,283 on 20 inputs with spread arrivals.
+- Public tests pass, and 405 random small inputs match a brute force solver.
+
+### 2.13 All Moodle results
 
 Time in seconds, then grade in brackets. "over" means more than 60 s. "-" means not in the log. There is no log for the 9.6 file. "19 simpler" is 2.7, "19 short" is 2.8, "19 loops" is 2.9, "19 on A2" is 2.10 and "19 readable" is 2.11.
 
@@ -275,7 +286,6 @@ Take, among the optimal schedules, one with the smallest sum of start times, and
 | Start on arrival or when a running task ends | `can_start_now` | Otherwise the task could move earlier, with no extra cost. |
 | Choices in order of start time, then task number | `first_allowed_task` | Another order is the same schedule. |
 | Identical tasks in number order | `identical_task_is_waiting_before` | Swapping them changes no cost. |
-| No start after a waiting task could have run on the empty cluster | `can_advance_time` | That task could move there, giving a smaller sum. |
 
 ### Placing the tasks on the cpus
 
@@ -313,7 +323,7 @@ Its rule "a task must touch a busy cpu or the cluster edge" can lose the optimum
 
 ## 7. Schedules returned on Moodle
 
-Times, costs and grades are in section 2.12. The 18.85 graph, 18.85 tree, all six 19 runs and the probe returned identical schedules on every test.
+Times, costs and grades are in section 2.13. The 18.85 graph, 18.85 tree, all six 19 runs and the probe returned identical schedules on every test.
 
 ### Private tests, 18.85 and the 19 versions
 
