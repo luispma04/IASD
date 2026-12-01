@@ -87,7 +87,7 @@ if __name__ == '__main__':
             problem.load(fh)
         tasks = [tuple(t) for t in problem.tasks]
         sol = problem.solve()
-        assert valid(problem.S, tasks, sol), f'ex{100 + k}: invalid schedule'
+        assert valid(problem.total_cores, tasks, sol), f'ex{100 + k}: invalid schedule'
         assert cost(tasks, sol) == expected, f'ex{100 + k}: {cost(tasks, sol)}, expected {expected}'
     print('public3: all 10 costs are right')
 

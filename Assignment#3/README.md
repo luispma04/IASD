@@ -6,9 +6,11 @@ python3 run_tests.py public3
 
 `run_tests.py`, `search.py` and `utils.py` are the same files as in Assignment #2. `run_tests.py` tests `solution.py`, which is also the name Moodle expects.
 
-## To do
+## Current state
 
-**The current solution probably needs to be made simpler and more readable while keeping the same performance.** The parts that are hardest to explain are `place_tasks` (backtracking) and `shared_bound`. The score to keep is 19.
+- `solution.py` is the readable version (2.9). **It has not been run on Moodle yet.**
+- The last version run on Moodle is `solution_simplified_teve_19_nos_testes_do_moodle.py`, with **19**.
+- `ey105` and `ey106` are still marked sub-optimal (section 3).
 
 ## 1. Files
 
@@ -19,7 +21,9 @@ python3 run_tests.py public3
 | `solution_teve_16.25_nos_testes_do_moodle.py` | 16.25 | Fewer positions tried (edge rule) |
 | `solution_teve_18.85_nos_testes_do_moodle.py` | 18.85 | Only start times searched |
 | `solution_teve_19_nos_testes_do_moodle.py` | **19** | Tree search and a faster `place_tasks` |
-| `solution.py` | 19 | Same file as the one above, the name Moodle expects |
+| no file, commit `0bbd127` | **19** | Simpler: only one heuristic |
+| `solution_simplified_teve_19_nos_testes_do_moodle.py` | **19** | Shorter, descriptive names |
+| `solution.py` | not run | Same logic as the one above, written with ordinary loops; the name Moodle expects |
 
 ## 2. Timeline
 
@@ -97,32 +101,57 @@ Local times are from an AMD Ryzen 7 9700X with Python 3.10. Moodle looked about 
 
 **Conclusion:** `ey102` went from 2.14 s to 0.025 s and now counts as good time. Every test is fast. The only points lost are `ey105` and `ey106` (section 3).
 
-### 2.7 All Moodle results
+### 2.7 Simpler version (19)
 
-Time in seconds, then grade in brackets. "over" means more than 60 s. "-" means not in the log. There is no log for the 9.6 file.
+- Commit `0bbd127`. The heuristic keeps only *alone*: `shared_bound` and `queue_bound` were removed.
+- `solve` calls `astar_tree_search` directly, and `place_tasks` became part of `goal_test`.
 
-| Test | 10 | 16.25 | 18.85 graph | 18.85 tree | 19 | Cost |
-|---|---|---|---|---|---|---|
-| ex100 | 0.004 (1) | 0.002 (1) | 0.001 (1) | 0.001 (1) | 0.002 (1) | 287 |
-| ex101 | 0.020 (1) | 0.003 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 194 |
-| ex102 | 0.003 (1) | 0.003 (1) | 0.004 (1) | 0.004 (1) | 0.004 (1) | 964 |
-| ex103 | 0.008 (1) | 0.004 (1) | 0.006 (1) | 0.005 (1) | 0.005 (1) | 108 |
-| ex104 | 0.006 (1) | 0.006 (1) | 0.004 (1) | 0.003 (1) | 0.006 (1) | 367 |
-| ex105 | 0.008 (1) | 0.003 (1) | 0.004 (1) | 0.003 (1) | 0.003 (1) | 268 |
-| ex106 | 4.188 (1) | 0.298 (1) | 0.074 (1) | 0.039 (1) | 0.032 (1) | 562 |
-| ex107 | 0.005 (1) | 0.013 (1) | 0.038 (1) | 0.024 (1) | 0.011 (1) | 259 |
-| ex108 | 0.027 (1) | 0.009 (1) | 0.007 (1) | 0.008 (1) | 0.009 (1) | 320 |
-| ex109 | 0.189 (1) | 0.039 (1) | 0.019 (1) | 0.014 (1) | 0.013 (1) | 37 |
-| ey100 | over (0) | 46.57 (0.75) | 1.38 (1) | 0.10 (1) | 0.10 (1) | 11236 |
-| ey101 | over (0) | over (0) | 2.37 (1) | 0.15 (1) | 0.14 (1) | 11563 |
-| ey102 | over (0) | over (0) | 2.15 (0.85, fair time) | 2.14 (0.85, fair time) | **0.025 (1)** | 6769 |
-| ey103 | over (0) | 5.31 (1) | 0.07 (1) | 0.03 (1) | 0.03 (1) | 2822 |
-| ey104 | over (0) | 1.50 (0.5, sub-optimal 8558) | 0.22 (1) | 0.06 (1) | 0.04 (1) | 8542 |
-| ey105 | over (0) | 0.40 (0.5, sub-optimal) | 0.09 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 10806 |
-| ey106 | over (0) | 0.10 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.009 (0.5, sub-optimal) | 17078 |
-| ey107 | - | 0.035 (1) | 0.005 (1) | 0.010 (1) | 0.004 (1) | 8266 |
-| ey108 | - | 0.069 (1) | 0.022 (1) | 0.012 (1) | 0.018 (1) | 10423 |
-| ey109 | - | 0.026 (1) | 0.008 (1) | 0.011 (1) | 0.013 (1) | 3158112570 |
+**Moodle:** 19. Public 10, private 9.0.
+
+**Conclusion:** one simple heuristic is enough. Same schedules, and every test is still fast.
+
+### 2.8 Shorter and readable version (19)
+
+- 123 lines instead of 194, with no comments except the docstring of `h`.
+- State is only one start time per task. Task fields are `arrival`, `duration`, `cores` and `weight`, and the number of cpus is `total_cores`.
+- `run_tests.py` and `check_optimal.py` were changed to use these names. The older solution files use the old names, so these two scripts no longer work with them.
+- Local, 100 large inputs: same costs as `0bbd127`, median 47.6 ms against 32.5 ms (about 1.4 times slower).
+
+**Moodle:** 19. Public 10, private 9.0.
+
+### 2.9 Ordinary loops (not run on Moodle)
+
+- `solution.py`. One line expressions became ordinary loops with named variables: 202 lines.
+- Local, 100 inputs: exactly the same schedules as 2.8, and a median time of 0.79 times that of 2.8 (1.18 times that of `0bbd127`). These inputs include many small ones.
+- Local, 56 large inputs: 14.8 s against 12.3 s for `0bbd127`, one input over 5 s for each.
+- Public tests pass. No differences from two brute force checks, on 1,548 and 243 small inputs.
+
+### 2.10 All Moodle results
+
+Time in seconds, then grade in brackets. "over" means more than 60 s. "-" means not in the log. There is no log for the 9.6 file. "19 simpler" is 2.7 and "19 short" is 2.8.
+
+| Test | 10 | 16.25 | 18.85 graph | 18.85 tree | 19 | 19 simpler | 19 short | Cost |
+|---|---|---|---|---|---|---|---|---|
+| ex100 | 0.004 (1) | 0.002 (1) | 0.001 (1) | 0.001 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 287 |
+| ex101 | 0.020 (1) | 0.003 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.008 (1) | 0.009 (1) | 194 |
+| ex102 | 0.003 (1) | 0.003 (1) | 0.004 (1) | 0.004 (1) | 0.004 (1) | 0.070 (1) | 0.077 (1) | 964 |
+| ex103 | 0.008 (1) | 0.004 (1) | 0.006 (1) | 0.005 (1) | 0.005 (1) | 0.014 (1) | 0.006 (1) | 108 |
+| ex104 | 0.006 (1) | 0.006 (1) | 0.004 (1) | 0.003 (1) | 0.006 (1) | 0.013 (1) | 0.006 (1) | 367 |
+| ex105 | 0.008 (1) | 0.003 (1) | 0.004 (1) | 0.003 (1) | 0.003 (1) | 0.002 (1) | 0.003 (1) | 268 |
+| ex106 | 4.188 (1) | 0.298 (1) | 0.074 (1) | 0.039 (1) | 0.032 (1) | 0.036 (1) | 0.027 (1) | 562 |
+| ex107 | 0.005 (1) | 0.013 (1) | 0.038 (1) | 0.024 (1) | 0.011 (1) | 0.079 (1) | 0.118 (1) | 259 |
+| ex108 | 0.027 (1) | 0.009 (1) | 0.007 (1) | 0.008 (1) | 0.009 (1) | 0.013 (1) | 0.017 (1) | 320 |
+| ex109 | 0.189 (1) | 0.039 (1) | 0.019 (1) | 0.014 (1) | 0.013 (1) | 0.005 (1) | 0.005 (1) | 37 |
+| ey100 | over (0) | 46.57 (0.75) | 1.38 (1) | 0.10 (1) | 0.10 (1) | 0.20 (1) | 0.24 (1) | 11236 |
+| ey101 | over (0) | over (0) | 2.37 (1) | 0.15 (1) | 0.14 (1) | 0.11 (1) | 0.12 (1) | 11563 |
+| ey102 | over (0) | over (0) | 2.15 (0.85, fair time) | 2.14 (0.85, fair time) | **0.025 (1)** | 0.013 (1) | 0.013 (1) | 6769 |
+| ey103 | over (0) | 5.31 (1) | 0.07 (1) | 0.03 (1) | 0.03 (1) | 0.02 (1) | 0.02 (1) | 2822 |
+| ey104 | over (0) | 1.50 (0.5, sub-optimal 8558) | 0.22 (1) | 0.06 (1) | 0.04 (1) | 0.05 (1) | 0.05 (1) | 8542 |
+| ey105 | over (0) | 0.40 (0.5, sub-optimal) | 0.09 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.05 (0.5, sub-optimal) | 10806 |
+| ey106 | over (0) | 0.10 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.009 (0.5, sub-optimal) | 0.018 (0.5, sub-optimal) | 0.008 (0.5, sub-optimal) | 17078 |
+| ey107 | - | 0.035 (1) | 0.005 (1) | 0.010 (1) | 0.004 (1) | 0.004 (1) | 0.003 (1) | 8266 |
+| ey108 | - | 0.069 (1) | 0.022 (1) | 0.012 (1) | 0.018 (1) | 0.012 (1) | 0.013 (1) | 10423 |
+| ey109 | - | 0.026 (1) | 0.008 (1) | 0.011 (1) | 0.013 (1) | 0.004 (1) | 0.005 (1) | 3158112570 |
 
 ## 3. Open problem: `ey105` and `ey106`
 
@@ -140,24 +169,24 @@ No error was found, but that is not a proof. These checks were run on earlier ve
 
 - The only lost point is 0.5 on `ey105` and 0.5 on `ey106`. Moodle only says "sub-optimal": it gives neither the input nor the expected cost.
 - All three statements were compared with the model and no difference was found: cpus must be contiguous (`v..v+s-1`), no preemption, one task per cpu, `a >= 0`, `p > 0`, `0 < s <= S`, `w > 0`, cost is the sum of `w * (end - a)`. Assignment #2 adds no scheduling rule.
-- The three solvers that finished these two tests (16.25, 18.85, 19) return exactly the same start times and costs. Speed is not the problem (under 0.03 s in the 19 run).
+- Every version that finished these two tests (16.25 to 19 short) returns exactly the same start times and costs. Speed is not the problem (under 0.05 s in the last run).
+- The two newest Moodle runs use only the *alone* heuristic, so `shared_bound` and `queue_bound` are not the cause.
 - Random testing never found a case where the solver was wrong.
 
 So either there is a bug that random inputs do not reach, or the grader's expected cost is not what the statements describe. **We could not tell which.**
 
 ### Where to look next
 
-1. **Diagnostic submission (not done):** in a copy of the 19 file, make `h` return only `alone_bound` and remove the shortcut rules in `actions` (identical tasks, same start order, empty cluster). If `ey105` or `ey106` get a lower cost, one of those removed parts is wrong: put them back one at a time. If the costs stay at 10806 and 17078, they are not the cause. It will be slower.
+1. **Diagnostic submission (half done):** the heuristic is already ruled out. In a copy of `solution.py`, remove the shortcut rules in `actions` (identical tasks, same start order, empty cluster). If `ey105` or `ey106` get a lower cost, one of those rules is wrong: put them back one at a time. If the costs stay at 10806 and 17078, they are not the cause. It will be slower.
 2. If still the same, check what all versions share: the choice of start times (earliest, or when a running task ends), `load` and `path_cost`.
 3. **Neighbouring cpus (a guess):** if the expected cost was computed by only counting free cpus, no valid schedule could match it. In our random tests, counting only never gave a cheaper result on large inputs, so this is not supported by any evidence yet.
 4. **Ask the instructors** for the expected cost of the two tests.
 
 ## Notes for whoever continues
 
-- Start from `solution_teve_19_nos_testes_do_moodle.py` (same as `solution.py`). Keep it unchanged and work on a copy.
+- Submit `solution.py` once to confirm 19. Keep the graded files unchanged.
 - `python3 run_tests.py public3` checks validity and prints costs, but cannot tell if a cost is optimal. Expected costs of `ex100` to `ex109`: 287, 194, 964, 108, 367, 268, 562, 259, 320, 37.
-- `python3 check_optimal.py` is meant to compare those costs and random small inputs with a brute force solver. **It was added at the end and has never completed a run.**
-- Open points: simplify the code (see "To do"); `solve` falls back to `astar_search`, but Moodle has `astar_tree_search`, so calling it directly would match "one and only one algorithm" better.
+- `python3 check_optimal.py 20` compares those costs, and random small inputs for 20 seconds, with a brute force solver.
 - The other test scripts used for the numbers in this file were temporary and are not in the repo.
 - The statements forbid public repositories and publishing the instructors' files, and mark AI use as RED. Make the repo private and confirm the current AI rule in writing before the deadline (11-December-2026).
 
@@ -165,33 +194,30 @@ So either there is a bug that random inputs do not reach, or the grader's expect
 
 | Search concept | In the code |
 |---|---|
-| State | `(now, start_times, last_task_index)`, `-1` for tasks not started |
-| Action `(i, u)` | Task `i` starts at time `u` |
-| Goal test | All tasks started and `place_tasks` finds cpus for them |
-| Path cost | `w * (u + p - a)` for the task just started |
+| State | One start time per task, `-1` for tasks not started |
+| Action `(task, time)` | The task starts at that time |
+| Goal test | All tasks started and `stack_tasks` finds cpus for them |
+| Path cost | `weight * (time + duration - arrival)` for the task just started |
+| Search | A* tree search |
 
 ### Heuristic
 
-`h = max(alone_bound, shared_bound, queue_bound)`. Each is a lower bound from a relaxed (easier) problem, so none overestimates, and each is consistent, so their maximum is too.
-
-- **alone:** each waiting task starts as soon as it has arrived and enough cpus are free, ignoring the other waiting tasks.
-- **shared:** tasks are cut into `p * s` pieces. Free cpus are filled over time, highest `w / (p * s)` first, only with tasks that can already start. A real task has its average piece at `end - p/2`.
-- **queue:** tasks needing more than half the cpus cannot run together, so they run one after another, highest `w / p` first (Smith's rule). The other tasks are counted as in *alone*.
+Each waiting task starts as soon as it has arrived and the running tasks leave enough cpus free, ignoring the other waiting tasks. This is a relaxed (easier) problem, so it never overestimates.
 
 ### Why no optimal schedule is lost
 
-Take, among the optimal schedules, one with the smallest sum of start times, and add its tasks in order of start time (ties by index).
+Take, among the optimal schedules, one with the smallest sum of start times, and add its tasks in order of start time (ties by task number).
 
-| Rule | Reason |
-|---|---|
-| Start at the earliest time or when a running task ends | Otherwise the task could move earlier, with no extra cost. |
-| Same start time in index order | Another order is the same schedule. |
-| Identical tasks in index order | Swapping them changes no cost. |
-| No start after a waiting task could have run on the empty cluster | That task could move there, giving a smaller sum. |
+| Rule | In the code | Reason |
+|---|---|---|
+| Start at the earliest time or when a running task ends | `possible_starts` | Otherwise the task could move earlier, with no extra cost. |
+| Choices in order of start time, then task number | `last_choice` | Another order is the same schedule. |
+| Identical tasks in number order | `earlier_twin_is_waiting` | Swapping them changes no cost. |
+| No start after a waiting task could have run on the empty cluster | `first_finish_on_empty_cluster` | That task could move there, giving a smaller sum. |
 
-### Why `place_tasks` is complete
+### Placing the tasks on the cpus
 
-In any valid placement, each task can be pushed down until it rests on cpu 0 or on a task that runs at the same time. So dropping the tasks from the bottom up, trying every order, finds a placement whenever one exists. It agreed with an exhaustive check on 9.1 million cases.
+In any valid placement, each task can be pushed down until it rests on cpu 0 or on a task that runs at the same time. So `stack_tasks` places the tasks from the bottom up, trying every order, and finds a placement whenever one exists. `out_of_room` only makes this faster: it gives up when the tasks still to place cannot fit above the placed ones.
 
 ### Why A*
 
@@ -199,7 +225,9 @@ A* with an admissible heuristic returns the cheapest goal. Greedy search is not 
 
 ## 5. What changed from Assignment #2
 
-Assignment #2 used uniform cost search, placed tasks at the current time and had an action to advance time. Its rule "a task must touch a busy cpu or the cluster edge" can lose the optimum: it returns **69** instead of **68** on
+Assignment #2 used uniform cost search, kept the time each cpu becomes free in the state, started tasks at the current time and had an action to advance time. Now the search is informed, only start times are searched, and the cpus are chosen in the goal test.
+
+Its rule "a task must touch a busy cpu or the cluster edge" can lose the optimum: it returns **69** instead of **68** on
 
 ```
 5 6
@@ -215,17 +243,17 @@ Assignment #2 used uniform cost search, placed tasks at the current time and had
 
 | From the slides | Not in the slides |
 |---|---|
-| State, actions, goal test, path cost | Cutting tasks into pieces (the idea of relaxing a problem is in the slides) |
-| A*, admissible and consistent heuristics | Smith's rule |
-| Relaxed problems and `max` of heuristics (Search part B, slide 24) | The shortcuts |
-| Backtracking search (CSP slides, used in `place_tasks`) | Pushing tasks down to place them |
+| State, actions, goal test, path cost | The rules that skip repeated or useless schedules |
+| A*, admissible heuristics | Pushing tasks down to place them |
+| Relaxed problems (Search part B, slide 24) | |
+| Backtracking search (CSP slides, used in `stack_tasks`) | |
 | Recursive best-first search | |
 
 ## 7. Schedules returned on Moodle
 
-Times, costs and grades are in section 2.7. The 18.85 graph, 18.85 tree and 19 runs returned identical schedules on every test.
+Times, costs and grades are in section 2.10. The 18.85 graph, 18.85 tree and all three 19 runs returned identical schedules on every test.
 
-### Private tests, 18.85 and 19
+### Private tests, 18.85 and the 19 versions
 
 ```
 ey100 [(16,0),(20,1),(47,1),(54,7),(1,1),(29,7),(29,10),(9,7),(1,14)]
@@ -253,7 +281,7 @@ ey108 [(3,45),(42,0),(0,0),(7,94),(81,37),(58,41),(45,43),(114,23)]
 ey109 [(10,0),(6,10),(3,0),(0,0),(15,5),(15,2),(6,9),(10,9),(13,10)]
 ```
 
-### Public tests, 18.85 and 19
+### Public tests, 18.85 and the 19 versions
 
 ```
 ex100 [(18,0),(24,0),(2,0),(9,0),(3,2),(33,0)]

@@ -7,20 +7,21 @@ import time
 from solution import CRSproblem
 
 def cost(problem, sol):
-    return sum(t.w * (u + t.p - t.a) for t, (u, _) in zip(problem.tasks, sol))
+    return sum(t.weight * (u + t.duration - t.arrival) for t, (u, _) in zip(problem.tasks, sol))
 
 def check(problem, sol):
-    if len(sol) != problem.N:
+    if len(sol) != len(problem.tasks):
         return False
     for t, (u, v) in zip(problem.tasks, sol):
-        if u < t.a or v < 0 or v + t.s > problem.S:
+        if u < t.arrival or v < 0 or v + t.cores > problem.total_cores:
             return False
     for i, (ui, vi) in enumerate(sol):
         ti = problem.tasks[i]
-        for j in range(i + 1, problem.N):
+        for j in range(i + 1, len(problem.tasks)):
             uj, vj = sol[j]
             tj = problem.tasks[j]
-            if ui + ti.p > uj and uj + tj.p > ui and vi + ti.s > vj and vj + tj.s > vi:
+            if (ui + ti.duration > uj and uj + tj.duration > ui
+                    and vi + ti.cores > vj and vj + tj.cores > vi):
                 return False
     return True
 
