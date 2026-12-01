@@ -8,24 +8,26 @@ python3 run_tests.py public3
 
 ## Current state
 
-- `solution.py` is the version built on Assignment #2 (2.10), with **19** on Moodle.
+- `solution.py` is built on Assignment #2 and written for easy reading (2.11), with **19** on Moodle.
 - `ey105` and `ey106` are still marked sub-optimal (section 3).
 - A Moodle probe ruled out the cpu placement as the cause. Next step: ask the instructors (section 3).
 
 ## 1. Files
 
-| File | Moodle grade (of 20) | Idea |
+`solution.py` is the only solver kept in this folder, and the name Moodle expects. The earlier versions below were removed. The ones that were committed are in the git history up to commit `af1d37e`.
+
+| Version | Moodle grade (of 20) | Idea |
 |---|---|---|
-| `solution_teve_9.6_nos_testes_do_moodle.py` | 9.6 | Positions searched, simple heuristic |
-| `solution_teve_10_nos_testes_do_moodle.py` | 10 | Positions searched, stronger heuristic |
-| `solution_teve_16.25_nos_testes_do_moodle.py` | 16.25 | Fewer positions tried (edge rule) |
-| `solution_teve_18.85_nos_testes_do_moodle.py` | 18.85 | Only start times searched |
-| `solution_teve_19_nos_testes_do_moodle.py` | **19** | Tree search and a faster `place_tasks` |
-| no file, commit `0bbd127` | **19** | Simpler: only one heuristic |
-| `solution_simplified_teve_19_nos_testes_do_moodle.py` | **19** | Shorter, descriptive names |
-| `solution_even_more_simplified_teve_19_nos_testes_do_moodle.py` | **19** | Same logic as the one above, written with ordinary loops |
-| `solution.py` | **19** | Assignment #2 actions and path cost, with a heuristic; the name Moodle expects |
-| `diagnostic_neighbouring_cpus.py` (not in the repo) | 19 | A probe for one idea (section 3), not a solution to submit again |
+| 2.1 | 9.6 | Positions searched, simple heuristic |
+| 2.2 | 10 | Positions searched, stronger heuristic |
+| 2.3 | 16.25 | Fewer positions tried (edge rule) |
+| 2.4 and 2.5 | 18.85 | Only start times searched |
+| 2.6 | **19** | Tree search and a faster `place_tasks` |
+| 2.7 | **19** | Simpler: only one heuristic |
+| 2.8 | **19** | Shorter, descriptive names |
+| 2.9 | **19** | Same logic as 2.8, written with ordinary loops |
+| 2.10 | **19** | Assignment #2 actions, with a heuristic |
+| 2.11, `solution.py` | **19** | Same search as 2.10, easier to read |
 
 ## 2. Timeline
 
@@ -123,7 +125,7 @@ Local times are from an AMD Ryzen 7 9700X with Python 3.10. Moodle looked about 
 
 ### 2.9 Ordinary loops (19)
 
-- `solution_even_more_simplified_teve_19_nos_testes_do_moodle.py`. One line expressions became ordinary loops with named variables: 202 lines.
+- One line expressions became ordinary loops with named variables: 202 lines.
 - Local, 100 inputs: exactly the same schedules as 2.8, and a median time of 0.79 times that of 2.8 (1.18 times that of `0bbd127`). These inputs include many small ones.
 - Local, 56 large inputs: 14.8 s against 12.3 s for `0bbd127`, one input over 5 s for each.
 - Public tests pass. No differences from two brute force checks, on 1,548 and 243 small inputs.
@@ -132,39 +134,48 @@ Local times are from an AMD Ryzen 7 9700X with Python 3.10. Moodle looked about 
 
 ### 2.10 Built on Assignment #2 (19)
 
-- `solution.py`, 240 lines, same style as 2.9.
+- 240 lines, same style as 2.9.
 - State `(now, start_times, first_allowed_task)`. Actions: start a task now, or advance the time. `path_cost` charges the waiting weight as time advances, as in Assignment #2.
 - Local, 100 large inputs: same costs as 2.9, total 9.8 s against 31.7 s.
 - No differences from an exhaustive solver on 2,979 small inputs, and CP-SAT found nothing cheaper on 376 larger ones.
 
 **Moodle:** 19. Public 10, private 9.0. Same schedules as the other 19 runs.
 
-### 2.11 All Moodle results
+### 2.11 Easier to read (19)
 
-Time in seconds, then grade in brackets. "over" means more than 60 s. "-" means not in the log. There is no log for the 9.6 file. "19 simpler" is 2.7, "19 short" is 2.8, "19 loops" is 2.9 and "19 on A2" is 2.10.
+- `solution.py`, 247 lines.
+- Same search as 2.10, rewritten for a beginner: the state has named fields, one list of running tasks replaces the list of free cpus over time, and the running time of a task is charged when it starts instead of all on the first step.
+- Local, 160 inputs: exactly the same schedules as 2.10, in 9.3 s against 7.1 s.
+- Public tests pass. No differences from an exhaustive solver on 2,525 small inputs, and CP-SAT found nothing cheaper on 445 larger ones.
 
-| Test | 10 | 16.25 | 18.85 graph | 18.85 tree | 19 | 19 simpler | 19 short | 19 loops | 19 on A2 | Cost |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ex100 | 0.004 (1) | 0.002 (1) | 0.001 (1) | 0.001 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 287 |
-| ex101 | 0.020 (1) | 0.003 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.008 (1) | 0.009 (1) | 0.008 (1) | 0.009 (1) | 194 |
-| ex102 | 0.003 (1) | 0.003 (1) | 0.004 (1) | 0.004 (1) | 0.004 (1) | 0.070 (1) | 0.077 (1) | 0.074 (1) | 0.089 (1) | 964 |
-| ex103 | 0.008 (1) | 0.004 (1) | 0.006 (1) | 0.005 (1) | 0.005 (1) | 0.014 (1) | 0.006 (1) | 0.005 (1) | 0.007 (1) | 108 |
-| ex104 | 0.006 (1) | 0.006 (1) | 0.004 (1) | 0.003 (1) | 0.006 (1) | 0.013 (1) | 0.006 (1) | 0.014 (1) | 0.019 (1) | 367 |
-| ex105 | 0.008 (1) | 0.003 (1) | 0.004 (1) | 0.003 (1) | 0.003 (1) | 0.002 (1) | 0.003 (1) | 0.002 (1) | 0.001 (1) | 268 |
-| ex106 | 4.188 (1) | 0.298 (1) | 0.074 (1) | 0.039 (1) | 0.032 (1) | 0.036 (1) | 0.027 (1) | 0.050 (1) | 0.019 (1) | 562 |
-| ex107 | 0.005 (1) | 0.013 (1) | 0.038 (1) | 0.024 (1) | 0.011 (1) | 0.079 (1) | 0.118 (1) | 0.084 (1) | 0.120 (1) | 259 |
-| ex108 | 0.027 (1) | 0.009 (1) | 0.007 (1) | 0.008 (1) | 0.009 (1) | 0.013 (1) | 0.017 (1) | 0.014 (1) | 0.021 (1) | 320 |
-| ex109 | 0.189 (1) | 0.039 (1) | 0.019 (1) | 0.014 (1) | 0.013 (1) | 0.005 (1) | 0.005 (1) | 0.004 (1) | 0.005 (1) | 37 |
-| ey100 | over (0) | 46.57 (0.75) | 1.38 (1) | 0.10 (1) | 0.10 (1) | 0.20 (1) | 0.24 (1) | 0.20 (1) | 0.06 (1) | 11236 |
-| ey101 | over (0) | over (0) | 2.37 (1) | 0.15 (1) | 0.14 (1) | 0.11 (1) | 0.12 (1) | 0.11 (1) | 0.035 (1) | 11563 |
-| ey102 | over (0) | over (0) | 2.15 (0.85, fair time) | 2.14 (0.85, fair time) | **0.025 (1)** | 0.013 (1) | 0.013 (1) | 0.011 (1) | 0.007 (1) | 6769 |
-| ey103 | over (0) | 5.31 (1) | 0.07 (1) | 0.03 (1) | 0.03 (1) | 0.02 (1) | 0.02 (1) | 0.01 (1) | 0.005 (1) | 2822 |
-| ey104 | over (0) | 1.50 (0.5, sub-optimal 8558) | 0.22 (1) | 0.06 (1) | 0.04 (1) | 0.05 (1) | 0.05 (1) | 0.04 (1) | 0.04 (1) | 8542 |
-| ey105 | over (0) | 0.40 (0.5, sub-optimal) | 0.09 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.05 (0.5, sub-optimal) | 0.03 (0.5, sub-optimal) | 0.03 (0.5, sub-optimal) | 10806 |
-| ey106 | over (0) | 0.10 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.009 (0.5, sub-optimal) | 0.018 (0.5, sub-optimal) | 0.008 (0.5, sub-optimal) | 0.019 (0.5, sub-optimal) | 0.008 (0.5, sub-optimal) | 17078 |
-| ey107 | - | 0.035 (1) | 0.005 (1) | 0.010 (1) | 0.004 (1) | 0.004 (1) | 0.003 (1) | 0.004 (1) | 0.008 (1) | 8266 |
-| ey108 | - | 0.069 (1) | 0.022 (1) | 0.012 (1) | 0.018 (1) | 0.012 (1) | 0.013 (1) | 0.005 (1) | 0.007 (1) | 10423 |
-| ey109 | - | 0.026 (1) | 0.008 (1) | 0.011 (1) | 0.013 (1) | 0.004 (1) | 0.005 (1) | 0.006 (1) | 0.005 (1) | 3158112570 |
+**Moodle:** 19. Public 10, private 9.0. Same schedules as the other 19 runs.
+
+### 2.12 All Moodle results
+
+Time in seconds, then grade in brackets. "over" means more than 60 s. "-" means not in the log. There is no log for the 9.6 file. "19 simpler" is 2.7, "19 short" is 2.8, "19 loops" is 2.9, "19 on A2" is 2.10 and "19 readable" is 2.11.
+
+| Test | 10 | 16.25 | 18.85 graph | 18.85 tree | 19 | 19 simpler | 19 short | 19 loops | 19 on A2 | 19 readable | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ex100 | 0.004 (1) | 0.002 (1) | 0.001 (1) | 0.001 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.003 (1) | 287 |
+| ex101 | 0.020 (1) | 0.003 (1) | 0.002 (1) | 0.002 (1) | 0.002 (1) | 0.008 (1) | 0.009 (1) | 0.008 (1) | 0.009 (1) | 0.013 (1) | 194 |
+| ex102 | 0.003 (1) | 0.003 (1) | 0.004 (1) | 0.004 (1) | 0.004 (1) | 0.070 (1) | 0.077 (1) | 0.074 (1) | 0.089 (1) | 0.126 (1) | 964 |
+| ex103 | 0.008 (1) | 0.004 (1) | 0.006 (1) | 0.005 (1) | 0.005 (1) | 0.014 (1) | 0.006 (1) | 0.005 (1) | 0.007 (1) | 0.020 (1) | 108 |
+| ex104 | 0.006 (1) | 0.006 (1) | 0.004 (1) | 0.003 (1) | 0.006 (1) | 0.013 (1) | 0.006 (1) | 0.014 (1) | 0.019 (1) | 0.020 (1) | 367 |
+| ex105 | 0.008 (1) | 0.003 (1) | 0.004 (1) | 0.003 (1) | 0.003 (1) | 0.002 (1) | 0.003 (1) | 0.002 (1) | 0.001 (1) | 0.001 (1) | 268 |
+| ex106 | 4.188 (1) | 0.298 (1) | 0.074 (1) | 0.039 (1) | 0.032 (1) | 0.036 (1) | 0.027 (1) | 0.050 (1) | 0.019 (1) | 0.028 (1) | 562 |
+| ex107 | 0.005 (1) | 0.013 (1) | 0.038 (1) | 0.024 (1) | 0.011 (1) | 0.079 (1) | 0.118 (1) | 0.084 (1) | 0.120 (1) | 0.147 (1) | 259 |
+| ex108 | 0.027 (1) | 0.009 (1) | 0.007 (1) | 0.008 (1) | 0.009 (1) | 0.013 (1) | 0.017 (1) | 0.014 (1) | 0.021 (1) | 0.010 (1) | 320 |
+| ex109 | 0.189 (1) | 0.039 (1) | 0.019 (1) | 0.014 (1) | 0.013 (1) | 0.005 (1) | 0.005 (1) | 0.004 (1) | 0.005 (1) | 0.002 (1) | 37 |
+| ey100 | over (0) | 46.57 (0.75) | 1.38 (1) | 0.10 (1) | 0.10 (1) | 0.20 (1) | 0.24 (1) | 0.20 (1) | 0.06 (1) | 0.08 (1) | 11236 |
+| ey101 | over (0) | over (0) | 2.37 (1) | 0.15 (1) | 0.14 (1) | 0.11 (1) | 0.12 (1) | 0.11 (1) | 0.035 (1) | 0.04 (1) | 11563 |
+| ey102 | over (0) | over (0) | 2.15 (0.85, fair time) | 2.14 (0.85, fair time) | **0.025 (1)** | 0.013 (1) | 0.013 (1) | 0.011 (1) | 0.007 (1) | 0.009 (1) | 6769 |
+| ey103 | over (0) | 5.31 (1) | 0.07 (1) | 0.03 (1) | 0.03 (1) | 0.02 (1) | 0.02 (1) | 0.01 (1) | 0.005 (1) | 0.007 (1) | 2822 |
+| ey104 | over (0) | 1.50 (0.5, sub-optimal 8558) | 0.22 (1) | 0.06 (1) | 0.04 (1) | 0.05 (1) | 0.05 (1) | 0.04 (1) | 0.04 (1) | 0.04 (1) | 8542 |
+| ey105 | over (0) | 0.40 (0.5, sub-optimal) | 0.09 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.05 (0.5, sub-optimal) | 0.03 (0.5, sub-optimal) | 0.03 (0.5, sub-optimal) | 0.05 (0.5, sub-optimal) | 10806 |
+| ey106 | over (0) | 0.10 (0.5, sub-optimal) | 0.04 (0.5, sub-optimal) | 0.02 (0.5, sub-optimal) | 0.009 (0.5, sub-optimal) | 0.018 (0.5, sub-optimal) | 0.008 (0.5, sub-optimal) | 0.019 (0.5, sub-optimal) | 0.008 (0.5, sub-optimal) | 0.022 (0.5, sub-optimal) | 17078 |
+| ey107 | - | 0.035 (1) | 0.005 (1) | 0.010 (1) | 0.004 (1) | 0.004 (1) | 0.003 (1) | 0.004 (1) | 0.008 (1) | 0.007 (1) | 8266 |
+| ey108 | - | 0.069 (1) | 0.022 (1) | 0.012 (1) | 0.018 (1) | 0.012 (1) | 0.013 (1) | 0.005 (1) | 0.007 (1) | 0.009 (1) | 10423 |
+| ey109 | - | 0.026 (1) | 0.008 (1) | 0.011 (1) | 0.013 (1) | 0.004 (1) | 0.005 (1) | 0.006 (1) | 0.005 (1) | 0.007 (1) | 3158112570 |
 
 ## 3. Open problem: `ey105` and `ey106`
 
@@ -236,7 +247,6 @@ No error was found, but that is not a proof. These checks were run on earlier ve
 
 ## Notes for whoever continues
 
-- Keep the graded files unchanged.
 - `python3 run_tests.py public3` checks validity and prints costs, but cannot tell if a cost is optimal. Expected costs of `ex100` to `ex109`: 287, 194, 964, 108, 367, 268, 562, 259, 320, 37.
 - `python3 check_optimal.py 20` compares those costs, and random small inputs for 20 seconds, with a brute force solver.
 - The other test scripts used for the numbers in this file were temporary and are not in the repo.
@@ -246,15 +256,15 @@ No error was found, but that is not a proof. These checks were run on earlier ve
 
 | Search concept | In the code |
 |---|---|
-| State | `(now, start_times, first_allowed_task)`, `-1` for tasks not started |
+| State | `State(time, start_times, first_allowed_task)`, `-1` for tasks not started |
 | Actions | Start a task now, or advance to the next arrival or task end |
 | Goal test | All tasks started and `stack_tasks` finds cpus for them |
-| Path cost | The sum of `weight * duration` on the first step, then the waiting weight times the time passed |
+| Path cost | Starting a task: `weight * duration`. Advancing time: the waiting weight times the time passed |
 | Search | A* tree search |
 
 ### Heuristic
 
-Each waiting task starts as soon as it has arrived and the running tasks leave enough cpus free, ignoring the other waiting tasks. This is a relaxed (easier) problem, so it never overestimates.
+Each waiting task starts as soon as it has arrived and the running tasks leave enough cpus free, then runs, ignoring the other waiting tasks. This is a relaxed (easier) problem, so it never overestimates.
 
 ### Why no optimal schedule is lost
 
@@ -264,12 +274,12 @@ Take, among the optimal schedules, one with the smallest sum of start times, and
 |---|---|---|
 | Start on arrival or when a running task ends | `can_start_now` | Otherwise the task could move earlier, with no extra cost. |
 | Choices in order of start time, then task number | `first_allowed_task` | Another order is the same schedule. |
-| Identical tasks in number order | `earlier_twin_is_waiting` | Swapping them changes no cost. |
-| No start after a waiting task could have run on the empty cluster | `first_finish_on_empty_cluster` | That task could move there, giving a smaller sum. |
+| Identical tasks in number order | `identical_task_is_waiting_before` | Swapping them changes no cost. |
+| No start after a waiting task could have run on the empty cluster | `can_advance_time` | That task could move there, giving a smaller sum. |
 
 ### Placing the tasks on the cpus
 
-In any valid placement, each task can be pushed down until it rests on cpu 0 or on a task that runs at the same time. So `stack_tasks` places the tasks from the bottom up, trying every order, and finds a placement whenever one exists. `out_of_room` only makes this faster: it gives up when the tasks still to place cannot fit above the placed ones.
+In any valid placement, each task can be pushed down until it rests on cpu 0 or on a task that runs at the same time. So `stack_tasks` places the tasks from the bottom up, trying every order, and finds a placement whenever one exists. `not_enough_room_above` only makes this faster: it gives up when the tasks still to place cannot fit above the placed ones.
 
 ### Why A*
 
@@ -277,7 +287,7 @@ A* with an admissible heuristic returns the cheapest goal. Greedy search is not 
 
 ## 5. What changed from Assignment #2
 
-The two actions and the path cost are kept. Now the search is informed (A* with `h`), the state has start times instead of the time each cpu becomes free, and the cpus are chosen in the goal test.
+The two actions are kept. The path cost still charges the waiting weight as time advances, and now charges the running time when a task starts. Now the search is informed (A* with `h`), the state has start times instead of the time each cpu becomes free, and the cpus are chosen in the goal test.
 
 Its rule "a task must touch a busy cpu or the cluster edge" can lose the optimum: it returns **69** instead of **68** on
 
@@ -303,7 +313,7 @@ Its rule "a task must touch a busy cpu or the cluster edge" can lose the optimum
 
 ## 7. Schedules returned on Moodle
 
-Times, costs and grades are in section 2.11. The 18.85 graph, 18.85 tree, all five 19 runs and the probe returned identical schedules on every test.
+Times, costs and grades are in section 2.12. The 18.85 graph, 18.85 tree, all six 19 runs and the probe returned identical schedules on every test.
 
 ### Private tests, 18.85 and the 19 versions
 

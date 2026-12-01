@@ -3,6 +3,8 @@ from collections import namedtuple
 import search
 
 Task = namedtuple('Task', 'arrival duration cores weight')
+State = namedtuple('State', 'time start_times first_allowed_task')
+
 NOT_STARTED = -1
 ADVANCE_TIME = 'advance time'
 
@@ -11,9 +13,9 @@ class CRSproblem(search.Problem):
     def __init__(self):
         super().__init__(initial=None)
 
-    def load(self, fh):
+    def load(self, file):
         lines = []
-        for line in fh:
+        for line in file:
             words = line.split()
             if words and not words[0].startswith('#'):
                 lines.append(words)
@@ -22,219 +24,224 @@ class CRSproblem(search.Problem):
         number_of_tasks = int(lines[0][1])
 
         self.tasks = []
-        self.base_cost = 0
-        arrivals = []
+        arrival_times = []
         for words in lines[1:number_of_tasks + 1]:
-            arrival, duration, cores, weight = words[:4]
-            task = Task(int(arrival), int(duration), int(cores), int(weight))
-            self.tasks.append(task)
-            self.base_cost += task.weight * task.duration
-            arrivals.append(task.arrival)
+            arrival = int(words[0])
+            duration = int(words[1])
+            cores = int(words[2])
+            weight = int(words[3])
+            self.tasks.append(Task(arrival, duration, cores, weight))
+            arrival_times.append(arrival)
 
-        starts = (NOT_STARTED,) * number_of_tasks
-        first_allowed_task = 0
-        self.initial = (min(arrivals), starts, first_allowed_task)
+        nothing_started = (NOT_STARTED,) * number_of_tasks
+        self.initial = State(min(arrival_times), nothing_started, 0)
 
-    def waiting_tasks(self, starts):
+    def solve(self):
+        goal = search.astar_tree_search(self)
+        if goal is None:
+            return None
+
+        solution = []
+        for task_number, start_time in enumerate(goal.state.start_times):
+            first_core = self.first_cores[task_number]
+            solution.append((start_time, first_core))
+        return solution
+
+    def waiting_tasks(self, state):
         waiting = []
-        for number, start in enumerate(starts):
-            if start == NOT_STARTED:
-                waiting.append(number)
+        for task_number, start_time in enumerate(state.start_times):
+            if start_time == NOT_STARTED:
+                waiting.append(task_number)
         return waiting
 
-    def end_time(self, starts, number):
-        return starts[number] + self.tasks[number].duration
+    def end_time(self, state, task_number):
+        start_time = state.start_times[task_number]
+        return start_time + self.tasks[task_number].duration
 
-    def free_cores_over_time(self, state):
-        now, starts, _ = state
+    def running_tasks(self, state):
+        running = []
+        for task_number, start_time in enumerate(state.start_times):
+            if start_time != NOT_STARTED:
+                end_time = self.end_time(state, task_number)
+                if end_time > state.time:
+                    cores = self.tasks[task_number].cores
+                    running.append((end_time, cores))
+        return sorted(running)
+
+    def free_cores(self, running):
         free = self.total_cores
-        releases = []
-        for number, start in enumerate(starts):
-            if start != NOT_STARTED and self.end_time(starts, number) > now:
-                cores = self.tasks[number].cores
-                free -= cores
-                releases.append((self.end_time(starts, number), cores))
-
-        timeline = [(now, free)]
-        for time, cores in sorted(releases):
-            free += cores
-            timeline.append((time, free))
-        return timeline
-
-    def next_time(self, state):
-        now, starts, _ = state
-        coming = []
-        for number, start in enumerate(starts):
-            if start == NOT_STARTED:
-                time = self.tasks[number].arrival
-            else:
-                time = self.end_time(starts, number)
-            if time > now:
-                coming.append(time)
-        return min(coming, default=None)
-
-    def a_task_ends_at(self, starts, time):
-        for number, start in enumerate(starts):
-            if start != NOT_STARTED and self.end_time(starts, number) == time:
-                return True
-        return False
-
-    def earlier_twin_is_waiting(self, starts, number):
-        for other in self.waiting_tasks(starts):
-            if other < number and self.tasks[other] == self.tasks[number]:
-                return True
-        return False
-
-    def can_start_now(self, state, number, free_cores, a_task_just_ended):
-        now, starts, first_allowed_task = state
-        task = self.tasks[number]
-        if number < first_allowed_task or task.cores > free_cores:
-            return False
-
-        arrives_now = task.arrival == now
-        was_waiting_for_room = a_task_just_ended and task.arrival < now
-        if not (arrives_now or was_waiting_for_room):
-            return False
-
-        return not self.earlier_twin_is_waiting(starts, number)
-
-    def first_finish_on_empty_cluster(self, starts, empty_time):
-        finish_times = []
-        for number in self.waiting_tasks(starts):
-            task = self.tasks[number]
-            start = max(empty_time, task.arrival)
-            finish_times.append(start + task.duration)
-        return min(finish_times)
+        for end_time, cores in running:
+            free = free - cores
+        return free
 
     def actions(self, state):
-        now, starts, _ = state
-        waiting = self.waiting_tasks(starts)
+        waiting = self.waiting_tasks(state)
         if not waiting:
             return []
 
-        timeline = self.free_cores_over_time(state)
-        _, free_now = timeline[0]
-        a_task_just_ended = self.a_task_ends_at(starts, now)
+        running = self.running_tasks(state)
+        possible_actions = []
+        for task_number in waiting:
+            if self.can_start_now(state, task_number, running):
+                possible_actions.append(task_number)
 
-        actions = []
-        for number in waiting:
-            if self.can_start_now(state, number, free_now, a_task_just_ended):
-                actions.append(number)
+        if self.can_advance_time(state, running):
+            possible_actions.append(ADVANCE_TIME)
+        return possible_actions
 
-        next_time = self.next_time(state)
-        if next_time is not None:
-            empty_time, _ = timeline[-1]
-            too_late = self.first_finish_on_empty_cluster(starts, empty_time)
-            if next_time < too_late:
-                actions.append(ADVANCE_TIME)
-        return actions
+    def can_start_now(self, state, task_number, running):
+        task = self.tasks[task_number]
+        has_arrived = task.arrival <= state.time
+        has_room = task.cores <= self.free_cores(running)
+        just_arrived = task.arrival == state.time
+        could_not_start_earlier = just_arrived or self.some_task_ends_now(state)
+        is_in_order = task_number >= state.first_allowed_task
+        twin_goes_first = self.identical_task_is_waiting_before(state, task_number)
+        return (has_arrived and has_room and could_not_start_earlier
+                and is_in_order and not twin_goes_first)
 
-    def result(self, state, action):
-        now, starts, _ = state
-        if action == ADVANCE_TIME:
-            return (self.next_time(state), starts, 0)
+    def some_task_ends_now(self, state):
+        for task_number, start_time in enumerate(state.start_times):
+            if start_time != NOT_STARTED:
+                if self.end_time(state, task_number) == state.time:
+                    return True
+        return False
 
-        new_starts = list(starts)
-        new_starts[action] = now
-        return (now, tuple(new_starts), action + 1)
-
-    def path_cost(self, c, state1, action, state2):
-        now, starts, _ = state1
-        if state1 == self.initial:
-            c += self.base_cost
-
-        if action == ADVANCE_TIME:
-            time_passed = state2[0] - now
-            for number in self.waiting_tasks(starts):
-                task = self.tasks[number]
-                if task.arrival <= now:
-                    c += task.weight * time_passed
-        return c
-
-    def earliest_start(self, timeline, number):
-        task = self.tasks[number]
-        for time, free in timeline:
-            if free >= task.cores:
-                return max(time, task.arrival)
-
-    def h(self, node):
-        """Waiting cost still to come if each waiting task started as early as
-        the running tasks allow, ignoring the other waiting tasks. Never
-        overestimates."""
-        now, starts, _ = node.state
-        timeline = self.free_cores_over_time(node.state)
-        total = 0
-        for number in self.waiting_tasks(starts):
-            task = self.tasks[number]
-            waits_from = max(now, task.arrival)
-            waits_until = self.earliest_start(timeline, number)
-            total += task.weight * (waits_until - waits_from)
-        return total
-
-    def overlap(self, starts, first, second):
-        return (starts[first] < self.end_time(starts, second)
-                and starts[second] < self.end_time(starts, first))
-
-    def lowest_core(self, starts, placed, number):
-        lowest = 0
-        for other, core in placed.items():
-            if self.overlap(starts, number, other):
-                top_of_other = core + self.tasks[other].cores
-                lowest = max(lowest, top_of_other)
-        return lowest
-
-    def out_of_room(self, starts, placed, floor):
-        for time in starts:
-            height = floor
-            needed = 0
-            for number, start in enumerate(starts):
-                if start <= time < self.end_time(starts, number):
-                    if number in placed:
-                        top = placed[number] + self.tasks[number].cores
-                        height = max(height, top)
-                    else:
-                        needed += self.tasks[number].cores
-            if height + needed > self.total_cores:
+    def identical_task_is_waiting_before(self, state, task_number):
+        for other_number in self.waiting_tasks(state):
+            is_before = other_number < task_number
+            if is_before and self.tasks[other_number] == self.tasks[task_number]:
                 return True
         return False
 
-    def stack_tasks(self, starts, placed, floor):
-        if len(placed) == len(starts):
-            return placed
-        if self.out_of_room(starts, placed, floor):
+    def can_advance_time(self, state, running):
+        next_time = self.next_time(state, running)
+        if next_time is None:
+            return False
+
+        empty_time = state.time
+        for end_time, cores in running:
+            empty_time = max(empty_time, end_time)
+
+        for task_number in self.waiting_tasks(state):
+            task = self.tasks[task_number]
+            finish_time = max(empty_time, task.arrival) + task.duration
+            if finish_time <= next_time:
+                return False
+        return True
+
+    def next_time(self, state, running):
+        later_times = []
+        for end_time, cores in running:
+            later_times.append(end_time)
+        for task_number in self.waiting_tasks(state):
+            arrival = self.tasks[task_number].arrival
+            if arrival > state.time:
+                later_times.append(arrival)
+        return min(later_times, default=None)
+
+    def result(self, state, action):
+        if action == ADVANCE_TIME:
+            running = self.running_tasks(state)
+            return State(self.next_time(state, running), state.start_times, 0)
+
+        task_number = action
+        start_times = list(state.start_times)
+        start_times[task_number] = state.time
+        return State(state.time, tuple(start_times), task_number + 1)
+
+    def path_cost(self, cost, state, action, new_state):
+        if action == ADVANCE_TIME:
+            time_passed = new_state.time - state.time
+            for task_number in self.waiting_tasks(state):
+                task = self.tasks[task_number]
+                if task.arrival <= state.time:
+                    cost = cost + task.weight * time_passed
+        else:
+            task = self.tasks[action]
+            cost = cost + task.weight * task.duration
+        return cost
+
+    def h(self, node):
+        """The least cost still to come: each waiting task waits only until
+        enough cores are free, then runs, ignoring the other waiting tasks."""
+        state = node.state
+        running = self.running_tasks(state)
+        estimate = 0
+        for task_number in self.waiting_tasks(state):
+            task = self.tasks[task_number]
+            waiting_already_paid_until = max(state.time, task.arrival)
+            earliest_start = self.earliest_start(state, task, running)
+            waiting_still_to_pay = earliest_start - waiting_already_paid_until
+            estimate = estimate + task.weight * (waiting_still_to_pay + task.duration)
+        return estimate
+
+    def earliest_start(self, state, task, running):
+        time = state.time
+        free = self.free_cores(running)
+        for end_time, cores in running:
+            if free >= task.cores:
+                break
+            time = end_time
+            free = free + cores
+        return max(time, task.arrival)
+
+    def goal_test(self, state):
+        if self.waiting_tasks(state):
+            return False
+        self.first_cores = self.stack_tasks(state, {}, 0)
+        return self.first_cores is not None
+
+    def stack_tasks(self, state, first_cores, lowest_core):
+        if len(first_cores) == len(self.tasks):
+            return first_cores
+        if self.not_enough_room_above(state, first_cores, lowest_core):
             return None
 
-        options = []
-        for number, task in enumerate(self.tasks):
-            if number not in placed:
-                core = self.lowest_core(starts, placed, number)
+        choices = []
+        for task_number, task in enumerate(self.tasks):
+            if task_number not in first_cores:
+                core = self.landing_core(state, first_cores, task_number)
                 if core + task.cores > self.total_cores:
                     return None
-                options.append((core, number))
+                choices.append((core, task_number))
 
-        for core, number in sorted(options):
-            if core >= floor:
-                new_placed = dict(placed)
-                new_placed[number] = core
-                solution = self.stack_tasks(starts, new_placed, core)
-                if solution:
+        for core, task_number in sorted(choices):
+            if core >= lowest_core:
+                new_first_cores = dict(first_cores)
+                new_first_cores[task_number] = core
+                solution = self.stack_tasks(state, new_first_cores, core)
+                if solution is not None:
                     return solution
         return None
 
-    def goal_test(self, state):
-        starts = state[1]
-        if self.waiting_tasks(starts):
-            return False
-        self.placement = self.stack_tasks(starts, {}, 0)
-        return self.placement is not None
+    def landing_core(self, state, first_cores, task_number):
+        landing = 0
+        for other_number in first_cores:
+            if self.run_at_the_same_time(state, task_number, other_number):
+                landing = max(landing, self.core_above(first_cores, other_number))
+        return landing
 
-    def solve(self):
-        node = search.astar_tree_search(self)
-        if node is None:
-            return None
+    def core_above(self, first_cores, task_number):
+        return first_cores[task_number] + self.tasks[task_number].cores
 
-        starts = node.state[1]
-        solution = []
-        for number, start in enumerate(starts):
-            solution.append((start, self.placement[number]))
-        return solution
+    def run_at_the_same_time(self, state, first, second):
+        first_starts_in_time = state.start_times[first] < self.end_time(state, second)
+        second_starts_in_time = state.start_times[second] < self.end_time(state, first)
+        return first_starts_in_time and second_starts_in_time
+
+    def not_enough_room_above(self, state, first_cores, lowest_core):
+        for moment in state.start_times:
+            used_up_to = lowest_core
+            cores_still_needed = 0
+            for task_number, start_time in enumerate(state.start_times):
+                if start_time <= moment < self.end_time(state, task_number):
+                    task = self.tasks[task_number]
+                    if task_number in first_cores:
+                        top = self.core_above(first_cores, task_number)
+                        used_up_to = max(used_up_to, top)
+                    else:
+                        cores_still_needed = cores_still_needed + task.cores
+            if used_up_to + cores_still_needed > self.total_cores:
+                return True
+        return False
